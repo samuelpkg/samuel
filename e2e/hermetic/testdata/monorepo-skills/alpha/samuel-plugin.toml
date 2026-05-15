@@ -1,0 +1,7 @@
+name = "monorepo-alpha"
+version = "1.0.0"
+kind = "skill"
+summary = "Hermetic-e2e fixture: alpha plugin in a monorepo subpath"
+
+[capabilities]
+required = ["filesystem.read"]

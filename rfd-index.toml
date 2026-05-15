@@ -7,7 +7,7 @@
 #   Discussion / Published / Committed / Abandoned: docs/rfd/ (public)
 
 schema_version = 1
-next_number = 11
+next_number = 13
 
 [[rfds]]
 number = "0001"
@@ -88,7 +88,7 @@ state = "Committed"
 authors = ["ar4mirez"]
 labels = ["v2", "migration", "plugins", "registry", "starter-pack"]
 created = "2026-05-12"
-updated = "2026-05-12"
+updated = "2026-05-15"
 path = "docs/rfd/0007.md"
 discussion = ""
 related_prd = "0005-prd-skill-migration.md"
@@ -140,3 +140,15 @@ updated = "2026-05-14"
 path = "docs/rfd/0011.md"
 discussion = ""
 related_prd = "0010-prd-oci-plugin-tier.md"
+
+[[rfds]]
+number = "0012"
+title = "Monorepo plugin hosting via subpath (v2.4 skill tier; signed tiers deferred)"
+state = "Discussion"
+authors = ["ar4mirez"]
+labels = ["v2", "v2.4", "plugins", "registry", "monorepo", "subpath", "signing"]
+created = "2026-05-15"
+updated = "2026-05-15"
+path = "docs/rfd/0012.md"
+discussion = ""
+related_prd = ""

@@ -177,6 +177,89 @@ default_methodology = "ralph"
 	}
 }
 
+// setupMonorepoRegistry materializes the multi-skill fixture under
+// testdata/monorepo-skills/ to a fresh tempdir and writes an
+// index.toml that points two `[[plugins]]` entries at the SAME
+// source repo with different `subpath` values. This exercises the
+// subpath/upstream protocol path documented in RFD 0012 — the same
+// shape `anthropics/skills` uses.
+//
+// The fixture has two sibling plugin subtrees:
+//
+//	monorepo-skills/
+//	  alpha/   → name="monorepo-alpha", subpath="alpha"
+//	  beta/    → name="monorepo-beta",  subpath="beta"
+//
+// Both register with kind="skill" and `upstream = true`. The
+// caller installs them independently; the test asserts each landed
+// with its own SKILL.md and the cross-subpath contents did not leak.
+func (p *project) setupMonorepoRegistry() {
+	p.t.Helper()
+	regRoot := p.t.TempDir()
+	srcRepo := filepath.Join(regRoot, "monorepo-skills")
+	if err := copyTree(filepath.Join(testdataDir(p.t), "monorepo-skills"), srcRepo); err != nil {
+		p.t.Fatalf("copy monorepo fixture: %v", err)
+	}
+
+	indexPath := filepath.Join(regRoot, "index.toml")
+	indexBody := fmt.Sprintf(`schema_version = 1
+
+[[plugins]]
+name        = "monorepo-alpha"
+repo        = "file://%s"
+subpath     = "alpha"
+latest      = "1.0.0"
+description = "monorepo subpath fixture (alpha)"
+categories  = ["test"]
+tags        = ["fixture", "monorepo", "subpath"]
+kind        = "skill"
+upstream    = true
+
+[[plugins]]
+name        = "monorepo-beta"
+repo        = "file://%s"
+subpath     = "beta"
+latest      = "1.0.0"
+description = "monorepo subpath fixture (beta)"
+categories  = ["test"]
+tags        = ["fixture", "monorepo", "subpath"]
+kind        = "skill"
+upstream    = true
+`, srcRepo, srcRepo)
+	if err := os.WriteFile(indexPath, []byte(indexBody), 0o644); err != nil {
+		p.t.Fatalf("write monorepo index.toml: %v", err)
+	}
+
+	p.regURL = "file://" + indexPath
+	p.regName = "local"
+
+	tomlPath := filepath.Join(p.dir, "samuel.toml")
+	body := fmt.Sprintf(`version = "1"
+default_methodology = "ralph"
+
+[methodology.ralph]
+  enabled = true
+  agent = "claude"
+  max_iterations = 25
+
+[guardrails]
+  max_function_lines = 50
+  max_file_lines = 300
+  require_tests = true
+
+[[registries]]
+  name = "local"
+  url = %q
+  default = true
+
+[translators.claude]
+  enabled = true
+`, p.regURL)
+	if err := os.WriteFile(tomlPath, []byte(body), 0o644); err != nil {
+		p.t.Fatalf("rewrite samuel.toml: %v", err)
+	}
+}
+
 // skillSource copies testdata/sample-skill into workdir/<name>-src/
 // and rewrites the manifest with the requested name + version. No
 // git involvement — file:// URLs go through `source.fetchFile` which

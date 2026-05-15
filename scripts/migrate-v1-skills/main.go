@@ -1,21 +1,42 @@
 // Command migrate-v1-skills mechanically ports the 79 v1 SKILL.md
-// directories at samuel_v1/.claude/skills/ into per-plugin source trees
-// rooted at migration-output/samuel-<name>/. Each tree contains the
-// samuel-plugin.toml manifest, the original SKILL.md unchanged, any
-// scripts/references/assets the v1 skill ships, a generated README,
-// MIT LICENSE, and a release.yml stub that references the reusable
-// workflow at github.com/samuelpkg/samuel-plugin-release.
+// directories at samuel_v1/.claude/skills/ into either per-plugin
+// source trees (default) or a single subpath-layout monorepo
+// (-target=monorepo, per RFD 0012).
 //
-// PRD 0005 §Functional 1 is the contract for this tool. The script is
-// one-shot — once the registry is populated and the per-plugin repos
-// are pushed, this directory is deleted.
+// Per-repo target (default):
+//   - migration-output/samuel-<name>/SKILL.md
+//   - migration-output/samuel-<name>/samuel-plugin.toml
+//   - migration-output/samuel-<name>/README.md, LICENSE
+//   - migration-output/samuel-<name>/.github/workflows/release.yml
+//   - registry entries reference github.com/<owner>/samuel-<name>
+//
+// Monorepo target:
+//   - migration-output/samuelpkg-skills/<name>/SKILL.md
+//   - migration-output/samuelpkg-skills/<name>/samuel-plugin.toml
+//   - migration-output/samuelpkg-skills/README.md (index of plugins)
+//   - migration-output/samuelpkg-skills/LICENSE (one, at root)
+//   - registry entries reference github.com/<owner>/skills with
+//     subpath = "<name>" + upstream = true (latest = "main").
+//   - No per-plugin release.yml; the monorepo's `latest = "main"`
+//     means installs pull from the default branch. Versioned tagging
+//     is an open question in RFD 0012 §2c.
+//
+// PRD 0005 §Functional 1 is the contract for this tool. The script
+// is one-shot — once the registry is populated and the upstream
+// repos are pushed, this directory is deleted.
 //
 // Usage:
 //
+//	# default: one repo per plugin
+//	go run ./scripts/migrate-v1-skills \
+//	    -src ../samuel_v1/.claude/skills \
+//	    -out ./migration-output
+//
+//	# monorepo: one samuelpkg/skills tree with subpath layout
 //	go run ./scripts/migrate-v1-skills \
 //	    -src ../samuel_v1/.claude/skills \
 //	    -out ./migration-output \
-//	    [-dry-run]
+//	    -target=monorepo
 //
 // The tool is idempotent: re-running overwrites generated files but
 // leaves the source SKILL.md content untouched.
@@ -74,19 +95,34 @@ type registryEntry struct {
 	Upstream    bool
 }
 
+// monorepoRepoName is the directory name (and the GitHub repo name)
+// used for the consolidated skill-tier monorepo when -target=monorepo
+// is set. Matches the convention established by RFD 0012.
+const monorepoRepoName = "skills"
+
 func main() {
 	var (
 		src    = flag.String("src", "../samuel_v1/.claude/skills", "v1 skills root")
 		out    = flag.String("out", "./migration-output", "output directory for per-plugin trees")
 		dryRun = flag.Bool("dry-run", false, "print planned operations without writing")
 		owner  = flag.String("owner", "samuelpkg", "GitHub owner for samuel-<name> repos")
+		target = flag.String("target", "per-repo", "output layout: \"per-repo\" (default, one repo per plugin) or \"monorepo\" (single samuelpkg/skills tree per RFD 0012)")
 	)
 	flag.Parse()
+
+	switch *target {
+	case "per-repo", "monorepo":
+	default:
+		fail("invalid -target %q: want \"per-repo\" or \"monorepo\"", *target)
+	}
+	monorepo := *target == "monorepo"
 
 	entries, err := os.ReadDir(*src)
 	if err != nil {
 		fail("read source: %v", err)
 	}
+
+	monorepoRoot := filepath.Join(*out, *owner+"-"+monorepoRepoName)
 
 	var (
 		ported   []registryEntry
@@ -134,6 +170,28 @@ func main() {
 			continue
 		}
 
+		if monorepo {
+			pluginDir := filepath.Join(monorepoRoot, fm.Name)
+			if *dryRun {
+				fmt.Printf("plan: %s -> %s (subpath in %s)\n", name, pluginDir, monorepoRoot)
+			} else {
+				if err := materializeMonorepoPlugin(skillDir, pluginDir, fm); err != nil {
+					fail("materialize %s into monorepo: %v", name, err)
+				}
+			}
+			ported = append(ported, registryEntry{
+				Name:        fm.Name,
+				Repo:        fmt.Sprintf("github.com/%s/%s", *owner, monorepoRepoName),
+				Subpath:     fm.Name,
+				Latest:      "main",
+				Description: firstLine(fm.Description),
+				Categories:  categoriesFor(fm),
+				Tags:        tagsFor(fm),
+				Upstream:    true,
+			})
+			continue
+		}
+
 		repoName := "samuel-" + fm.Name
 		repoDir := filepath.Join(*out, repoName)
 
@@ -163,10 +221,19 @@ func main() {
 		if err := writeRegistry(regPath, append(append([]registryEntry{}, ported...), upstream...)); err != nil {
 			fail("write registry: %v", err)
 		}
+		if monorepo {
+			if err := writeMonorepoRoot(monorepoRoot, *owner, ported); err != nil {
+				fail("write monorepo root: %v", err)
+			}
+		}
 	}
 
 	fmt.Println()
-	fmt.Printf("ported:   %d (will be pushed as github.com/%s/samuel-<name>)\n", len(ported), *owner)
+	if monorepo {
+		fmt.Printf("ported:   %d (subpath layout under github.com/%s/%s)\n", len(ported), *owner, monorepoRepoName)
+	} else {
+		fmt.Printf("ported:   %d (will be pushed as github.com/%s/samuel-<name>)\n", len(ported), *owner)
+	}
 	fmt.Printf("upstream: %d (anthropics/skills subpath entries)\n", len(upstream))
 	fmt.Printf("skipped:  %d\n", len(skipped))
 	for _, s := range skipped {
@@ -210,6 +277,91 @@ func materialize(srcSkillDir, dstRepoDir string, fm frontmatter, owner string) e
 		return fmt.Errorf("write workflow: %w", err)
 	}
 	return nil
+}
+
+// materializeMonorepoPlugin emits one subpath subtree inside the
+// samuelpkg/skills monorepo. The output is intentionally lean — no
+// per-plugin LICENSE, README, or release.yml. Those live once at
+// the monorepo root (writeMonorepoRoot) so plugin authors don't
+// carry boilerplate per subpath.
+//
+// Layout:
+//
+//	dstPluginDir/
+//	  SKILL.md
+//	  samuel-plugin.toml
+//	  scripts/        (if present in source)
+//	  references/     (if present in source)
+//	  assets/         (if present in source)
+func materializeMonorepoPlugin(srcSkillDir, dstPluginDir string, fm frontmatter) error {
+	if err := os.MkdirAll(dstPluginDir, 0o755); err != nil {
+		return err
+	}
+	if err := copyFile(filepath.Join(srcSkillDir, "SKILL.md"), filepath.Join(dstPluginDir, "SKILL.md")); err != nil {
+		return fmt.Errorf("copy SKILL.md: %w", err)
+	}
+	for _, sub := range []string{"scripts", "references", "assets"} {
+		s := filepath.Join(srcSkillDir, sub)
+		if _, err := os.Stat(s); err != nil {
+			continue
+		}
+		if err := copyDir(s, filepath.Join(dstPluginDir, sub)); err != nil {
+			return fmt.Errorf("copy %s: %w", sub, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dstPluginDir, "samuel-plugin.toml"), []byte(renderManifest(fm)), 0o644); err != nil {
+		return fmt.Errorf("write manifest: %w", err)
+	}
+	return nil
+}
+
+// writeMonorepoRoot emits the top-level files that scope the whole
+// samuelpkg/skills tree: a human-browsable index README plus a
+// single MIT LICENSE. CODEOWNERS and CI workflows are intentionally
+// out of scope here — those depend on the GitHub project the
+// monorepo lands in and are easier to seed by hand after the first
+// push.
+func writeMonorepoRoot(root, owner string, ported []registryEntry) error {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(root, "LICENSE"), []byte(licenseMIT("the Samuel maintainers")), 0o644); err != nil {
+		return fmt.Errorf("write LICENSE: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte(renderMonorepoREADME(owner, ported)), 0o644); err != nil {
+		return fmt.Errorf("write README: %w", err)
+	}
+	return nil
+}
+
+func renderMonorepoREADME(owner string, ported []registryEntry) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s/%s\n\n", owner, monorepoRepoName)
+	b.WriteString("Canonical skill-tier monorepo for the Samuel v2 ecosystem.\n")
+	b.WriteString("Each subdirectory is one installable plugin; the registry\n")
+	b.WriteString("references them via `subpath = \"<name>\"`.\n\n")
+	b.WriteString("Layout follows the convention established by [RFD 0012](https://github.com/")
+	fmt.Fprintf(&b, "%s/samuel/blob/main/docs/rfd/0012.md), mirroring the shape of [anthropics/skills](https://github.com/anthropics/skills).\n\n", owner)
+	b.WriteString("## Install\n\n")
+	b.WriteString("```sh\n")
+	b.WriteString("samuel install <plugin-name>\n")
+	b.WriteString("```\n\n")
+	b.WriteString("## Plugins\n\n")
+	if len(ported) == 0 {
+		b.WriteString("_No plugins migrated yet._\n")
+		return b.String()
+	}
+	b.WriteString("| Name | Description |\n")
+	b.WriteString("| --- | --- |\n")
+	for _, e := range ported {
+		desc := strings.ReplaceAll(e.Description, "|", "\\|")
+		fmt.Fprintf(&b, "| [`%s`](%s/) | %s |\n", e.Name, e.Name, desc)
+	}
+	b.WriteString("\n## Contributing\n\n")
+	b.WriteString("Add a new skill by opening a PR that adds a sibling directory\n")
+	b.WriteString("under this monorepo. CODEOWNERS scopes review by subpath. See\n")
+	fmt.Fprintf(&b, "the [plugin authors guide](https://github.com/%s/samuel/blob/main/docs/plugin-authors/index.md) for the manifest schema.\n", owner)
+	return b.String()
 }
 
 // renderManifest builds the samuel-plugin.toml content. Field order
