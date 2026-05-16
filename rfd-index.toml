@@ -7,7 +7,7 @@
 #   Discussion / Published / Committed / Abandoned: docs/rfd/ (public)
 
 schema_version = 1
-next_number = 13
+next_number = 14
 
 [[rfds]]
 number = "0001"
@@ -151,4 +151,16 @@ created = "2026-05-15"
 updated = "2026-05-15"
 path = "docs/rfd/0012.md"
 discussion = ""
-related_prd = ""
+related_prd = "0011-prd-skill-migration-execution.md"
+
+[[rfds]]
+number = "0013"
+title = "Complete the live verify tier — sign-fixtures + reproducible fixture publication"
+state = "Discussion"
+authors = ["ar4mirez"]
+labels = ["v2", "v2.4", "testing", "sigstore", "signing", "e2e", "fixtures"]
+created = "2026-05-15"
+updated = "2026-05-15"
+path = "docs/rfd/0013.md"
+discussion = ""
+related_prd = "0008-prd-sigstore-verifier.md"

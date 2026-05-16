@@ -11,6 +11,7 @@ updated: 2026-05-13
 target_release: v2.3.x (rolling)
 estimated_effort: 2-3 weeks
 depends_on: 0009-prd-wasm-plugin-tier.md, 0010-prd-oci-plugin-tier.md
+revised_by: docs/rfd/0012.md (Bucket 3 strategy: skills land in samuelpkg/skills monorepo via subpath, not 58 separate repos)
 ---
 
 # PRD 0011: v1 Skill Migration (execution)
@@ -39,7 +40,7 @@ This unblocks PRDs 0009 (WASM) and 0010 (OCI) in a different sense: those PRDs s
 
 - **Bucket 1 (built-in, 4 skills)**: verify already-shipped Go template strings in v2 binary cover the four (`overview`, `agents-md`, `methodology`, `guardrails`). No additional work; this PRD just verifies completion.
 - **Bucket 2 (starter-pack meta-plugin, 12 skills)**: ship `samuel-starter` as a meta-plugin: one Git repo with a manifest that depends on 12 sub-plugins. Auto-installed by `samuel init` unless `--no-starter` is passed.
-- **Bucket 3 (pure plugins, 58 skills)**: one Git repo per plugin, named `samuel-<skill-name>`, signed under the official identity. All in `github.com/samuelpkg/` namespace.
+- **Bucket 3 (pure plugins, 58 skills)** — *strategy revised by [RFD 0012](../../docs/rfd/0012.md)*: land in a single `samuelpkg/skills` monorepo with subpath-keyed registry entries (`repo = "github.com/samuelpkg/skills"`, `subpath = "<name>"`, `upstream = true`), not 58 separate `samuel-<skill-name>` repos. Skill tier is text-only — no per-plugin cosign identity needed; CODEOWNERS + branch protection on the monorepo are the new trust boundary. WASM and OCI tiers (out of scope for this PRD) keep one-repo-per-plugin pending a follow-up RFD that addresses release-asset naming, identity flattening, and tag namespacing.
 - **Bucket 4 (drop, 2 skills)**: formal removal of `gstack` and `gbrain` skills from v1; explicit "dropped" note in `docs/getting-started/migration-v1.md`.
 - **Migration script** at `scripts/migrate-skills/` — repeatable, idempotent, single-command. Anyone with a v1 checkout + GitHub PAT can regenerate the entire set.
 - **Registry index regenerated** with all migrated plugins; live registry serves the new index.
@@ -62,15 +63,18 @@ This unblocks PRDs 0009 (WASM) and 0010 (OCI) in a different sense: those PRDs s
 ### Functional
 
 1. **Migration script** at `scripts/migrate-skills/`:
-   - `cmd/migrate-skill/main.go` — reads a v1 skill directory (path arg), emits a v2 plugin repo tarball.
+   - `cmd/migrate-skill/main.go` — reads a v1 skill directory (path arg), emits a v2 plugin tree.
+   - **`--target` flag** (per [RFD 0012](../../docs/rfd/0012.md)):
+     - `--target=monorepo` (default for Bucket 3) — emits a subdirectory ready to land under `samuelpkg/skills/<name>/`. No per-plugin `LICENSE` (inherits from monorepo root), no per-plugin `CHANGELOG.md`, no per-plugin release workflow.
+     - `--target=standalone` — emits a per-plugin repo tarball (the original PRD shape; still used by signed-tier plugins and any skill that later outgrows the monorepo).
    - For each v1 skill it produces:
      - `samuel-plugin.toml` with the manifest wrapper from RFD 0007 (kind, version, samuel framework constraint, provides.skills, capabilities, metadata).
      - `SKILL.md` — copied verbatim from v1 (frontmatter unchanged; the agentskills.io standard requires it).
      - `scripts/`, `references/`, `assets/` — copied if present.
      - `README.md` — auto-generated with: skill name, summary (from SKILL.md frontmatter), origin (v1 commit SHA), license, "migrated from v1 via PRD 0011".
-     - `LICENSE` — copied from v1 root.
-     - `CHANGELOG.md` — minimal: `## [1.0.0] — initial release (migrated from v1 commit <sha>)`.
-     - `.gitignore` — standard Go-language plugin ignore (no Go files, but futureproof for plugins that grow).
+     - `LICENSE` — copied from v1 root (standalone target only).
+     - `CHANGELOG.md` — minimal: `## [1.0.0] — initial release (migrated from v1 commit <sha>)` (standalone target only).
+     - `.gitignore` — standard Go-language plugin ignore (standalone target only).
    - Idempotent: re-running over the same v1 skill produces identical output (modulo metadata timestamps which are stripped).
    - Determinism: file ordering, manifest field ordering, all stable.
 

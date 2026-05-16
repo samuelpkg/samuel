@@ -37,3 +37,4 @@ Thumbs.db
 # for every new project — so we don't have to duplicate them here.
 examples/*/CLAUDE.md
 examples/*/samuel.lock
+.claude/settings.local.json
