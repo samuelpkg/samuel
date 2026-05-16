@@ -7,8 +7,55 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **OCI network policy wired end-to-end** at
+  [`internal/sandbox/sandbox.go`](internal/sandbox/sandbox.go) and the
+  new
+  [`internal/plugin/oci/policy/session/`](internal/plugin/oci/policy/session/)
+  sub-package. v2.3.0-rc.1 shipped the deny-by-default policy as
+  scaffolded code (`policy.Engine`, `proxy.Server`,
+  `LaunchOptions.ProxySocket`) but no production code instantiated the
+  engine, started the proxy, or passed the socket path through —
+  manifest `[capabilities.network] allowed_hosts` was decorative and
+  `SAMUEL_POLICY` was a documented-only env var. `runOCI` now opens a
+  `policy.Session` per container launch (proxy on
+  `<RunDir>/<plugin>.proxy.sock`, engine seeded from
+  `CommandOptions.AllowedHosts`, mode from
+  `session.ModeFromEnvOrDefault()` which reads `SAMUEL_POLICY`),
+  bind-mounts the socket into the container at `/samuel-proxy`, and
+  defers Stop on exit.
+- **Built-in adapters declare their canonical API host** under the
+  new `Manifest.AllowedHosts` field
+  ([`internal/agents/builtins.go`](internal/agents/builtins.go)) — so
+  `samuel run --sandbox=oci --ai-tool=claude` auto-allows
+  `api.anthropic.com`, codex auto-allows `api.openai.com`, copilot
+  auto-allows `api.github.com` + `*.githubcopilot.com`, gemini
+  auto-allows `generativelanguage.googleapis.com`, kiro auto-allows
+  `api.kiro.ai`. Everything else funnels through the consent prompt
+  or `SAMUEL_POLICY`.
+
 ### Changed
 
+- **Documentation overhaul** following an end-to-end audit of docs vs
+  the actual CLI surface. [`docs/reference/cli.md`](docs/reference/cli.md)
+  restructured so `samuel run` flags live on their owning subcommands
+  (`init`, `start`, `pilot`, `status`, `enqueue`, …) with concrete
+  defaults — previously the flags table was attached to bare
+  `samuel run`, which doesn't accept them. A new "Environment
+  variables" section enumerates every `SAMUEL_*` the binary reads,
+  cross-linked to the file that owns the read.
+  [`docs/plugin-authors/capabilities.md`](docs/plugin-authors/capabilities.md)
+  gained a table explaining `[capabilities.network] outbound` vs
+  `hosts` vs `allowed_hosts` (three fields, one per tier).
+  [`docs/concepts/oci-runtime.md`](docs/concepts/oci-runtime.md)
+  clarifies that `[oci] cache_budget` round-trips but the LRU
+  evictor itself is deferred to a follow-up.
+- **`samuel update --agents`** documented in the CLI reference (was
+  implemented but missing from docs).
+- **RFD 0011 promoted to `Committed`** in `rfd-index.toml` +
+  `docs/rfd/index.md` + frontmatter, matching the convention for RFDs
+  that have shipped via a committed PRD.
 - **Removed in-tree reference plugin sources** under `examples/`. The
   wasm-tier reference (`samuel-go-guide-wasm`, last in-tree at v0.1.3)
   and the oci-tier reference (`samuel-claude-code-oci`, freshly split

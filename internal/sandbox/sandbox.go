@@ -26,6 +26,7 @@ import (
 
 	"github.com/samuelpkg/samuel/internal/agents"
 	"github.com/samuelpkg/samuel/internal/plugin/oci"
+	"github.com/samuelpkg/samuel/internal/plugin/oci/policy/session"
 )
 
 // Mode names.
@@ -170,7 +171,10 @@ func mergeStrings(a, b []string) []string {
 
 // runOCI invokes the agent inside a sandbox container via the OCI tier
 // loader. Mount layout matches RFD 0006: `/workspace` rw, `/skills` ro,
-// `/.samuel/run` ro (CLI-mutation invariant).
+// `/.samuel/run` ro (CLI-mutation invariant). The PRD 0010 network
+// policy proxy is started here for the lifetime of the container; its
+// Unix socket is bind-mounted at /samuel-proxy and the standard
+// HTTP_PROXY env triplet is injected.
 func (r *Runner) runOCI(ctx context.Context, name string, args []string, opts agents.CommandOptions) (agents.Result, error) {
 	rt, err := r.runtime()
 	if err != nil {
@@ -182,6 +186,22 @@ func (r *Runner) runOCI(ctx context.Context, name string, args []string, opts ag
 	if _, err := oci.ParseImageName(opts.SandboxImage); err != nil {
 		return agents.Result{}, err
 	}
+	// PRD 0010 §Functional 5: start the userspace network-policy
+	// proxy + engine for this container launch. Plugin identifier is
+	// the binary name (e.g. "claude") — for OCI-plugin agents that's
+	// also the manifest plugin name. AllowedHosts comes from the
+	// adapter's declared list (e.g. claude → api.anthropic.com); the
+	// SAMUEL_POLICY env mode resolves CI-friendly auto-decisions.
+	sess, sessErr := session.NewSession(session.SessionOptions{
+		Plugin:       name,
+		SocketDir:    r.RunDir,
+		AllowedHosts: opts.AllowedHosts,
+		Mode:         session.ModeFromEnvOrDefault(),
+	})
+	if sessErr != nil {
+		return agents.Result{}, fmt.Errorf("oci sandbox: start network-policy proxy: %w", sessErr)
+	}
+	defer func() { _ = sess.Stop() }()
 	runArgs := oci.BuildRunArgs(oci.LaunchOptions{
 		Image: opts.SandboxImage,
 		Layout: oci.MountLayout{
@@ -194,6 +214,7 @@ func (r *Runner) runOCI(ctx context.Context, name string, args []string, opts ag
 		EnvAllowlist: opts.EnvAllowlist,
 		HostEnv:      r.HostEnv,
 		Command:      append([]string{name}, args...),
+		ProxySocket:  sess.SocketPath,
 	})
 	// Force `/.samuel/run` to be read-only — RFD 0006 invariant: the
 	// agent uses `samuel run` CLI mutation commands and never edits the

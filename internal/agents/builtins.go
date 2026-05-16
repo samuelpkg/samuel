@@ -28,6 +28,7 @@ func claudeAdapter() AgentAdapter {
 			DefaultImage: "ghcr.io/anthropics/claude-code:latest",
 			EnvAllowlist: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"},
 			PromptMode:   PromptModeContentArg,
+			AllowedHosts: []string{"api.anthropic.com"},
 		},
 		buildArgs: func(_ Manifest, opts Options) []string {
 			args := []string{"-p", opts.PromptContent, "--dangerously-skip-permissions"}
@@ -43,6 +44,7 @@ func codexAdapter() AgentAdapter {
 			DefaultImage: "ghcr.io/openai/codex:latest",
 			EnvAllowlist: []string{"OPENAI_API_KEY", "OPENAI_BASE_URL"},
 			PromptMode:   PromptModeContentArg,
+			AllowedHosts: []string{"api.openai.com"},
 		},
 		buildArgs: func(_ Manifest, opts Options) []string {
 			args := []string{"--dangerously-bypass-approvals-and-sandbox", "exec", opts.PromptContent}
@@ -58,6 +60,7 @@ func copilotAdapter() AgentAdapter {
 			DefaultImage: "ghcr.io/github/copilot-cli:latest",
 			EnvAllowlist: []string{"GITHUB_TOKEN", "GH_TOKEN"},
 			PromptMode:   PromptModeFileArg,
+			AllowedHosts: []string{"api.github.com", "*.githubcopilot.com"},
 		},
 		buildArgs: func(_ Manifest, opts Options) []string {
 			args := []string{"--prompt", opts.PromptPath}
@@ -73,6 +76,7 @@ func geminiAdapter() AgentAdapter {
 			DefaultImage: "ghcr.io/google/gemini-cli:latest",
 			EnvAllowlist: []string{"GEMINI_API_KEY", "GOOGLE_API_KEY"},
 			PromptMode:   PromptModeContentArg,
+			AllowedHosts: []string{"generativelanguage.googleapis.com"},
 		},
 		buildArgs: func(_ Manifest, opts Options) []string {
 			args := []string{"-p", opts.PromptContent}
@@ -88,6 +92,7 @@ func kiroAdapter() AgentAdapter {
 			DefaultImage: "ghcr.io/kiro-ai/kiro:latest",
 			EnvAllowlist: []string{"KIRO_API_KEY"},
 			PromptMode:   PromptModeStdin,
+			AllowedHosts: []string{"api.kiro.ai"},
 		},
 	}
 }

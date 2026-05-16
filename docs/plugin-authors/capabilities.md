@@ -49,11 +49,23 @@ CI builds should always be explicit:
 - run: samuel install samuel-typescript --yes --non-interactive
 ```
 
+## Network capabilities by tier
+
+`[capabilities.network]` is a single TOML table, but it has *three fields* and each tier reads a different one. Pick the one for your tier; mixing them is a manifest smell.
+
+| Field | Tier | Semantics | Where it's read |
+| --- | --- | --- | --- |
+| `outbound = [...]` | skill, legacy OCI | Coarse allowlist used by the v2.0 capability model. Skill plugins can't make network calls anyway; OCI tier kept this for back-compat. | [`internal/plugin/capability/capability.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/capability/capability.go) |
+| `hosts = [...]` | WASM (PRD 0009) | Deny-by-default allowlist enforced by the wasiNetwork proxy. WASM plugins only reach hosts in this list. | [`internal/plugin/wasm/capabilities.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/wasm/capabilities.go) |
+| `allowed_hosts = [...]` | OCI (PRD 0010) | Manifest-declared auto-allow list for the OCI tier's userspace proxy. Hosts here skip the consent prompt; anything else falls through to `SAMUEL_POLICY` or an interactive prompt. | [`internal/plugin/oci/policy/policy.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/oci/policy/policy.go) |
+
+If you're shipping an OCI plugin, use `allowed_hosts`. If you're shipping a WASM plugin, use `hosts`. The `outbound` field is documented only so authors reading older plugins know what it meant.
+
 ## Runtime enforcement
 
 The grant is recorded in `samuel.lock`. At runtime, every host call the plugin makes (`samuel.fs_write`, `samuel.net_outbound`, `samuel.exec`) goes through `HostState.Authorize`, which checks the granted set. A WASM plugin that tries to `fs_write` a path it didn't declare gets `SAM-CAP-DENY` back — there is no escape hatch.
 
-OCI plugins are doubly enforced: the gRPC bridge gates capability-sensitive RPCs, and the container is launched with `--network none` unless `network.outbound` was granted, and with read-only mounts unless the plugin declared writes under those paths.
+OCI plugins are doubly enforced: the userspace network proxy (PRD 0010) is the only egress (the container itself runs with `--network none`-equivalent + a bind-mounted Unix socket as the only HTTP_PROXY), and mounts are read-only unless `filesystem.write` declared writes for those paths.
 
 ## Updating capabilities
 

@@ -35,6 +35,12 @@ type Manifest struct {
 	EnvAllowlist []string
 	PromptMode   PromptMode
 	DefaultArgs  []string
+	// AllowedHosts is the deny-by-default network allowlist applied
+	// when the adapter runs under `--sandbox=oci`. Empty list means
+	// "no auto-allowed hosts"; users add hosts via `samuel policy
+	// preauth`. Built-in adapters declare their canonical API host
+	// here (e.g. claude → api.anthropic.com).
+	AllowedHosts []string
 }
 
 // Options control one Invoke call.
@@ -74,6 +80,14 @@ type CommandOptions struct {
 	EnvAllowlist []string
 	Sandbox      string
 	SandboxImage string
+	// AllowedHosts seeds the OCI sandbox's userspace network-policy
+	// proxy when Sandbox = "oci" (PRD 0010 §Functional 5). Hosts in
+	// this list auto-allow without prompting; everything else either
+	// triggers a consent prompt or falls through to the SAMUEL_POLICY
+	// mode (deny-all / allow-once / allow-all). Empty list means the
+	// only egress allowed is via persisted consents (`samuel policy
+	// preauth`) or an interactive prompt.
+	AllowedHosts []string
 }
 
 // Result is the return value of one adapter invocation.
@@ -130,6 +144,7 @@ func (a *builtinAdapter) Invoke(ctx context.Context, opts Options) (Result, erro
 		EnvAllowlist: a.manifest.EnvAllowlist,
 		Sandbox:      opts.Sandbox,
 		SandboxImage: opts.SandboxImage,
+		AllowedHosts: a.manifest.AllowedHosts,
 	}
 	if cmdOpts.SandboxImage == "" {
 		cmdOpts.SandboxImage = a.manifest.DefaultImage

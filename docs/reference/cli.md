@@ -144,7 +144,7 @@ Short: Show plugin manifest detail
 
 ## `samuel update [plugin]`
 
-Refresh registry caches and update plugins.
+Refresh registry caches and update plugins. Without arguments and without `--all`, reports available updates without applying them. With a plugin name, an explicit `--all`, or `--agents`, performs writes.
 
 ```text
 Use:   samuel update [plugin]
@@ -154,44 +154,58 @@ Short: Refresh registry / update plugins
 | Flag | Description |
 | --- | --- |
 | `--all` | Update every plugin to its latest compatible version. |
+| `--agents` | Re-pin each registered agent's default container image digest in `samuel.lock` (PRD 0010 §Functional 7.7). Disjoint from per-plugin update — runs alone, does not touch `[[plugins]]` entries. |
+| `--allow-unsigned` | Skip signature verification (matches `samuel install`). Honors the `SAMUEL_VERIFY_ALLOW_UNSIGNED` env hook. |
+| `--allow-prerelease` | Allow prerelease versions during resolution. |
+| `--non-interactive` | Fail-closed on prompts (CI use). |
+| `--dry-run` | Resolve + verify but do not write. |
 
-## `samuel run [methodology]`
+## `samuel run`
 
-Run a methodology (default: `ralph`). Aliases: `rw` → `ralph`. `samuel auto` is a permanent alias for `samuel run start`.
-
-```text
-Use:   samuel run [methodology]
-Short: Autonomous AI coding loop (Ralph methodology)
-```
-
-| Flag | Description |
-| --- | --- |
-| `--ai-tool <name>` | Agent: `claude`, `codex`, `copilot`, `gemini`, `kiro`. |
-| `--max-iterations <n>` | Iteration cap (default 20). |
-| `--sandbox <mode>` | `none`, `oci`, `dry-run`. |
-| `--sandbox-image <ref>` | Override the OCI image when sandbox = `oci`. |
-| `--prd <path>` | Alternate `prd.toon` path. |
-| `--methodology <name>` | Alternate methodology (overrides positional arg). |
-| `--iterations <n>` | Override `--max-iterations` per call. |
-| `--dry-run` | Skip the agent call; run every other hook. |
-| `--profile` | Print per-hook timings. |
-| `--yes` | Auto-grant prompts during the loop. |
+The methodology runner. Bare `samuel run` is a dispatcher — flags live on the subcommands below, not on the top-level command. `samuel auto` is a permanent alias for `samuel run start`.
 
 ### `samuel run init`
 
-Initialise `.samuel/run/`.
+Initialise `.samuel/run/` and convert a PRD if provided.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--prd <path>` | – | Path to PRD markdown to convert into `prd.toon`. |
+| `--ai-tool <name>` | `claude` | Agent adapter: `claude`, `codex`, `copilot`, `gemini`, `kiro`. |
+| `--max-iterations <n>` | `50` | Maximum loop iterations. |
+| `--sandbox <mode>` | `host` | `host` (v2.3 default), `oci`. Flips to `oci` in v2.4 after soak. |
+| `--sandbox-image <ref>` | – | Container image when `--sandbox=oci`. Defaults to the adapter's `DefaultImage`. |
+| `--methodology <name>` | `ralph` | Methodology to run. |
 
 ### `samuel run start`
 
-Begin or resume the autonomous loop. Same flags as `samuel run`.
+Begin or resume the autonomous loop.
 
-### `samuel run status`
-
-Show loop status. Flags: `--tail <n>` to print the last N lines of `progress.md`.
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--iterations <n>` | `0` | Override `max_iterations` for this run (`0` = use config). |
+| `-y`, `--yes` | `false` | Skip confirmation prompt. |
+| `--dry-run` | `false` | Render prompt + invoke adapter in dry-run mode. |
+| `--profile` | `false` | Emit `[hooks.timing]` entries to `progress.md`. |
+| `--discover-only` | `false` | Run discovery iterations only — requires that `samuel run pilot` initialised the run first. |
 
 ### `samuel run pilot`
 
-Initialise pilot mode and start. Flags: `--focus <area>`, `--discover-interval <n>`, `--max-discovery-tasks <n>`, `--discover-only`.
+Initialise pilot mode and start (discovery-aware loop).
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--focus <area>` | – | Focus area: `testing`, `docs`, `security`, `performance`, `refactoring`. |
+| `--discover-interval <n>` | `5` | Iterations between discovery passes. |
+| `--max-discovery-tasks <n>` | `10` | Max tasks generated per discovery iteration. |
+
+### `samuel run status`
+
+Show loop status.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--tail <n>` | `0` | Show last N entries from `progress.md` (`0` = full summary only). |
 
 ### `samuel run convert <prd-path>`
 
@@ -199,27 +213,46 @@ Convert a markdown PRD to `prd.toon`.
 
 ### `samuel run tasks`
 
-List every task. Flags: `--status <pending|in-progress|done|skipped|blocked>`.
+List every task.
+
+| Flag | Description |
+| --- | --- |
+| `--status <state>` | Filter by `pending`, `in-progress`, `done`, `skipped`, or `blocked`. |
 
 ### `samuel run done <task-id>`
 
-Mark a task complete. Flags: `--commit-sha <sha>`, `--iteration <n>`.
+Mark a task complete.
+
+| Flag | Description |
+| --- | --- |
+| `--commit-sha <sha>` | Commit SHA associated with the completion. |
+| `--iteration <n>` | Iteration number that completed this task. |
 
 ### `samuel run skip <task-id>`
 
-Mark a task skipped. Flags: `--reason <text>` (required).
+Mark a task skipped.
+
+| Flag | Description |
+| --- | --- |
+| `--reason <text>` | Required — explanation surfaced in `progress.md`. |
 
 ### `samuel run reset <task-id>`
 
-Reset a task to pending.
+Reset a task to `pending`.
 
 ### `samuel run enqueue <title>`
 
-Add a task with auto-generated id. Flags: `--priority`, `--complexity`, `--source`.
+Add a task with auto-generated id.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--priority <level>` | `medium` | Priority: `low`, `medium`, `high`. |
+| `--complexity <level>` | `medium` | Complexity: `simple`, `medium`, `complex`. |
+| `--source <origin>` | `manual` | Source: `manual`, `prd`, `pilot-discovery`. |
 
 ### `samuel run task add <task-id> <title>`
 
-Add a task with explicit id (for CI / scripts where deterministic ids matter).
+Add a task with explicit id (for CI / scripts where deterministic ids matter). Same flags as `samuel run enqueue`.
 
 ## `samuel policy`
 
@@ -284,6 +317,22 @@ Print a single manifest field.
 | `--name` | Print `plugin.name`. |
 | `--kind` | Print `plugin.kind`. |
 | `--version` | Print `plugin.version`. |
+
+## Environment variables
+
+Every variable the binary reads, with the file that owns the read.
+
+| Variable | Effect | Read at |
+| --- | --- | --- |
+| `SAMUEL_RUNTIME` | Override container-runtime detection: `podman`, `podman-root`, `docker`. Defaults to rootless Podman → root Podman → Docker. | [`internal/plugin/oci/runtime.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/oci/runtime.go) |
+| `SAMUEL_POLICY` | OCI sandbox network-policy auto-resolve mode for the userspace proxy: `interactive` (default), `deny-all`, `allow-once`, `allow-all`. CI flows use `deny-all` + `samuel policy preauth`. | [`internal/plugin/oci/policy/session/session.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/oci/policy/session/session.go) |
+| `SAMUEL_VERIFY_ALLOW_UNSIGNED` | Truthy (`1`, `true`, `yes`) is equivalent to passing `--allow-unsigned` to every `samuel install` / `samuel update`. CI escape hatch. | [`internal/commands/plugins.go`](https://github.com/samuelpkg/samuel/blob/main/internal/commands/plugins.go) |
+| `SAMUEL_VERIFY_STUB` | Set to `1` to swap the production sigstore-go verifier for the test-mode stub. Doctor advisories reflect which is active. | [`internal/plugin/verify/verify.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/verify/verify.go) |
+| `SAMUEL_LIVE_WASM_PLUGIN` | Set to `1` to enable the live wasm-reference e2e tier (gated until the reference plugin is published). | [`e2e/live/wasm_live_test.go`](https://github.com/samuelpkg/samuel/blob/main/e2e/live/wasm_live_test.go) |
+| `SAMUEL_LIVE_OCI_PLUGIN` | Set to `1` to enable the live OCI-reference e2e tier. | [`e2e/live/oci_live_test.go`](https://github.com/samuelpkg/samuel/blob/main/e2e/live/oci_live_test.go) |
+| `SAMUEL_LIVE_VERIFY_FIXTURES` | Set to `1` to enable the live signing-verify tier once the three fixture repos exist (RFD 0013). | [`e2e/live/verify_live_test.go`](https://github.com/samuelpkg/samuel/blob/main/e2e/live/verify_live_test.go) |
+| `SAMUEL_LIVE_REGISTRY_URL` | Live-test override for the registry index URL. Empty falls back to the upstream `samuel-registry` default. | [`e2e/live/main_test.go`](https://github.com/samuelpkg/samuel/blob/main/e2e/live/main_test.go) |
+| `SAMUEL_BENCH_NETWORK` | Set to `1` to enable verify-package network benchmarks. | [`internal/plugin/verify/verify_bench_test.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/verify/verify_bench_test.go) |
 
 ## Exit codes
 

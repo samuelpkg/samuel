@@ -45,17 +45,20 @@ Pulled images live under `~/.samuel/cache/oci/images/` and inherit
 the runtime's storage layout. `samuel doctor` reports the total
 on-disk size.
 
-The default per-host budget is 10 GB. Set a different value in
-`samuel.toml`:
+The `[oci] cache_budget` field in `samuel.toml` is reserved for the
+v2.3.x LRU eviction work — set it now and it round-trips cleanly,
+but the eviction loop itself is deferred to a follow-up. Until then,
+prune via your container runtime directly (`podman image prune` /
+`docker image prune`).
 
 ```toml
+# Forward-compatible; budget is parsed but not yet enforced.
 [oci]
 cache_budget = "5g"
 ```
 
-LRU eviction kicks in when the budget is exceeded; the oldest unused
-image is removed first. Samuel never deletes an image that is named
-by an installed plugin's manifest.
+Tracking issue: the LRU is scheduled for the v2.3 → v2.4 cycle once
+real-world cache-size signal arrives from the soak period.
 
 ## Multi-arch expectations
 

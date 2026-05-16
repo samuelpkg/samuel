@@ -46,8 +46,10 @@ type Config struct {
 
 // OCIConfig governs the user-scoped OCI tier settings (PRD 0010
 // §Functional 12.4). cache_budget is a size string ("10g", "500m")
-// the image-cache LRU consults before evicting old entries; the empty
-// string falls back to the 10 GB default.
+// reserved for the image-cache LRU evictor; the field round-trips
+// cleanly in v2.3 but the eviction loop itself is deferred (no
+// production code reads CacheBudget yet). When the LRU lands, the
+// empty string will fall back to the 10 GB default.
 type OCIConfig struct {
 	CacheBudget string `toml:"cache_budget,omitempty"`
 }
