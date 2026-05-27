@@ -8,15 +8,14 @@ If the framework writes to `CLAUDE.md` directly, then "Samuel" and "Claude Code"
 
 `AGENTS.md` is also a [community convention](https://agents.md) for cross-tool context — it's not Samuel-specific. Picking the community name means Samuel-managed projects are still legible to tools that don't know what Samuel is.
 
-## Why translators are plugins, not built-in
+## Why tool-specific files are a plugin concern (with one carve-out)
 
-Same argument as the [plugin format](plugin-format.md): if the framework knows about `CLAUDE.md`, it can't *not* know about `CLAUDE.md`. Pushing the knowledge into a plugin means:
+Same argument as the [plugin format](plugin-format.md): if the framework knows about every tool's file format, it can't *not* know about them. Keeping that knowledge out of core means:
 
 - The framework's surface stays small (and testable for the agnostic invariant — see [Agnostic by design](agnostic-by-design.md)).
-- New tools get first-class support without a framework release.
-- A user who only uses one tool installs one translator and pays for nothing else.
+- A new tool that needs its own file can get support via a translator plugin, without a framework release.
 
-The two translators that ship in the registry today — [`samuel-claude-translator`](https://github.com/samuelpkg/samuel-claude-translator) and [`samuel-codex-translator`](https://github.com/samuelpkg/samuel-codex-translator) — are both WASM-tier so users don't have to grant unusual capabilities to use them. They hook `sync.after` and write tool-specific files scoped to a narrow capability grant (`/workspace/**/CLAUDE.md` for the claude translator).
+In practice **most tools read `AGENTS.md` natively** (Codex, Aider, Cursor, Gemini, Cline), so no translation step is needed. The one exception is **Claude Code**, which reads `CLAUDE.md` — and because it's the *only* major assistant that doesn't read `AGENTS.md`, the trivial `AGENTS.md → CLAUDE.md` mirror is **built into core** (`internal/translator/claude`) rather than shipped as a plugin everyone must install. No translator plugins ship today; the `sync.after` hook remains the extension point if a future tool ever needs one (see [Cross-tool generation](../reference/cross-tool.md)).
 
 ## What "canonical" buys you
 

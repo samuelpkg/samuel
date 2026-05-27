@@ -7,7 +7,7 @@ Samuel v2 is a clean break. There is no upgrade tool — you start fresh, and v1
 | Concern | v1 | v2 |
 | --- | --- | --- |
 | Canonical context file | `CLAUDE.md` (root + per folder) | `AGENTS.md` (root + per folder) |
-| Tool-specific files | hard-coded `.claude/` writes | translator plugins (`samuel-claude-translator`, `samuel-codex-translator`, …) |
+| Tool-specific files | hard-coded `.claude/` writes | none needed — most tools read `AGENTS.md`; the `AGENTS.md → CLAUDE.md` mirror is built into core for Claude Code |
 | Skill format | `SKILL.md` only | three-tier: skill / WASM / OCI |
 | Skill distribution | bundled in the binary | external registry repo + cosign-signed releases |
 | Composition | gstack | dropped — every plugin is a plugin |
@@ -30,7 +30,7 @@ Samuel v2 is a clean break. There is no upgrade tool — you start fresh, and v1
 2. **Install v2.** See [Installation](installation.md). The binary is named `samuel` — it will shadow v1 on `PATH`.
 3. **Run `samuel init` in a clean checkout.** This writes `samuel.toml`, `.samuel/`, and a fresh `AGENTS.md`. It refuses to run inside the Samuel source repo and inside a directory that still has v1 state, unless you pass `--force`.
 4. **Reinstall your plugins.** v1 skills don't map directly; the migration tool [`scripts/migrate-v1-skills`](https://github.com/samuelpkg/samuel/tree/main/scripts/migrate-v1-skills) is for plugin authors porting their own skills — end users just `samuel install <name>` against the registry.
-5. **Add a translator plugin.** If you still want `CLAUDE.md` per folder, install [`samuel-claude-translator`](https://github.com/samuelpkg/samuel-claude-translator). It hooks `sync.after` and mirrors AGENTS.md → CLAUDE.md.
+5. **`CLAUDE.md` is automatic.** If you still want `CLAUDE.md` per folder, you don't have to do anything — the built-in Claude carve-out mirrors `AGENTS.md → CLAUDE.md` on every `samuel init` / `samuel sync`. See [AGENTS.md](../core/agents-md.md#claude-translator) for the opt-out.
 6. **Move your PRDs.** v1 PRDs live in markdown; convert them with `samuel run convert <path>`.
 
 ## What's gone

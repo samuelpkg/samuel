@@ -19,17 +19,15 @@ The check is also baked into the v2.0 test suite (`internal/sync/agnostic_test.g
 - A built-in skill (`~/.samuel/builtins/`) that writes one.
 - A template under `template/` that emits one when rendered.
 
-What doesn't count: a plugin you installed, because plugins are external code with declared capabilities. If `samuel-claude-translator` writes `CLAUDE.md`, that's its job — its manifest declares `filesystem.write:/workspace/**/CLAUDE.md` and the user granted it on install.
+What doesn't count: a plugin you installed, because plugins are external code with declared capabilities. If a translator plugin writes `.cursor/rules/`, that's its job — its manifest declares `filesystem.write:/workspace/.cursor/**` and the user granted it on install.
 
-## How translator plugins solve it
+> One scoped exception to the invariant lives in core: the `AGENTS.md → CLAUDE.md` mirror (`internal/translator/claude`), because Claude Code is the only major assistant that doesn't read `AGENTS.md` natively. The agnostic check allowlists exactly this path; everything else still fails the build. See [AGENTS.md](../core/agents-md.md#claude-translator).
 
-The framework emits `AGENTS.md` once. Translator plugins hook `sync.after` and mirror it into whatever shape their target tool needs:
+## How the translator mechanism solves it
 
-- The [claude translator](https://github.com/samuelpkg/samuel-claude-translator) writes `.claude/settings.json` plus `CLAUDE.md` per folder.
-- The [codex translator](https://github.com/samuelpkg/samuel-codex-translator) writes `.codex/<rel>/context.md`.
-- A future Cursor translator would write `.cursor/rules/*.mdc`.
+The framework emits `AGENTS.md` once. A translator plugin hooks `sync.after` and mirrors it into whatever shape its target tool needs — a one-trick WASM module with narrow capabilities, knowing nothing about other plugins or Samuel's internals beyond the authorised `samuel.api` host calls. For example, a future Cursor translator would read each `AGENTS.md` and write `.cursor/rules/*.mdc`.
 
-Each is a one-trick WASM module with narrow capabilities. None of them know about each other. None of them know about Samuel's internals beyond the `samuel.api` host calls they're authorised to use.
+No translator plugins ship today: most tools (Codex, Aider, Cursor, Gemini, Cline) read `AGENTS.md` natively, and Claude's mirror is the built-in carve-out above. The hook exists for the tool that doesn't fit either case. See [Cross-tool generation](../reference/cross-tool.md).
 
 ## Why this matters in practice
 

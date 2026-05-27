@@ -6,7 +6,7 @@ Because tools come and go. A framework that hard-codes "Claude" gets stuck when 
 
 ## What happens to my existing `CLAUDE.md`?
 
-The framework doesn't touch it. Install [`samuel-claude-translator`](https://github.com/samuelpkg/samuel-claude-translator) and the translator will overwrite `CLAUDE.md` with content derived from `AGENTS.md` on every `samuel sync`. If you'd rather keep a hand-written `CLAUDE.md`, don't install the translator — it's opt-in.
+The built-in Claude carve-out mirrors `AGENTS.md → CLAUDE.md` on every `samuel init` / `samuel sync`. A hand-written `CLAUDE.md` (one without Samuel's autogen marker) is **preserved** — the mirror skips it unless you pass `--force`. If you don't want the mirror at all, opt out per [AGENTS.md](../core/agents-md.md#claude-translator).
 
 ## Do I need to know Go to use Samuel?
 
