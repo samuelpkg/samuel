@@ -1390,6 +1390,27 @@ PRD: [0001-prd-foundation.md](.samuel/tasks/0001-prd-foundation.md)
 - CI workflow + goreleaser config (homebrew tap disabled for the v2
   alpha line).
 
-[Unreleased]: https://github.com/samuelpkg/samuel/compare/v2.0.0-alpha.2...HEAD
-[v2.0.0-alpha.2]: https://github.com/samuelpkg/samuel/compare/v2.0.0-alpha.1...v2.0.0-alpha.2
+<!--
+Link references below cover only versions with a matching git tag. The
+GA / beta / `rc.1` milestones (v2.0.0, v2.1.0, …, the betas) are documented
+above but were never tagged — only their `-rc.1` tags exist — so they have
+no compare link and render as plain text.
+-->
+[Unreleased]: https://github.com/samuelpkg/samuel/compare/v2.4.0-rc.1...HEAD
+[v2.4.0-rc.1]: https://github.com/samuelpkg/samuel/compare/v2.3.0-rc.1...v2.4.0-rc.1
+[v2.0.0-rc.16]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.15...v2.0.0-rc.16
+[v2.0.0-rc.15]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.14...v2.0.0-rc.15
+[v2.0.0-rc.14]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.13...v2.0.0-rc.14
+[v2.0.0-rc.13]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.12...v2.0.0-rc.13
+[v2.0.0-rc.12]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.11...v2.0.0-rc.12
+[v2.0.0-rc.11]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.10...v2.0.0-rc.11
+[v2.0.0-rc.10]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.9...v2.0.0-rc.10
+[v2.0.0-rc.9]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.8...v2.0.0-rc.9
+[v2.0.0-rc.8]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.7...v2.0.0-rc.8
+[v2.0.0-rc.7]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.6...v2.0.0-rc.7
+[v2.0.0-rc.6]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.5...v2.0.0-rc.6
+[v2.0.0-rc.5]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.4...v2.0.0-rc.5
+[v2.0.0-rc.4]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.3...v2.0.0-rc.4
+[v2.0.0-rc.3]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.2...v2.0.0-rc.3
+[v2.0.0-rc.2]: https://github.com/samuelpkg/samuel/compare/v2.0.0-alpha.1...v2.0.0-rc.2
 [v2.0.0-alpha.1]: https://github.com/samuelpkg/samuel/releases/tag/v2.0.0-alpha.1

@@ -48,7 +48,12 @@ jobs:
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
-          version: latest
+          # Pinned (stopgap for #47). The .goreleaser.yaml `brews` block is
+          # deprecated in newer goreleaser; pin to a known-good version that
+          # still supports it so a future `latest` that removes `brews`
+          # can't silently break the release. Unpin after migrating to
+          # `homebrew_casks`. Was `latest`.
+          version: v2.16.0
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
