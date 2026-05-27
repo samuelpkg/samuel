@@ -329,7 +329,12 @@ func TestCLI_InstallBareInvocationListsInstalled(t *testing.T) {
 	}
 }
 
-func TestCLI_NoClaudeOrAgentArtifactsWritten(t *testing.T) {
+// TestCLI_InstallProjectsSkillCarveOutOnly asserts the scoped Claude
+// carve-out: installing a skill projects it into .claude/skills/ (so
+// Claude Code's loader finds it) but writes no other tool-specific
+// surface — no .claude/settings.json, no .cursor/, no .codex/, and no
+// CLAUDE.md (the mirror runs on sync/init, not install).
+func TestCLI_InstallProjectsSkillCarveOutOnly(t *testing.T) {
 	defer pinTestEnv(t)()
 	src := writeSkillFixture(t)
 	idx := writeRegistryFixture(t, map[string]registry.Plugin{
@@ -346,7 +351,20 @@ func TestCLI_NoClaudeOrAgentArtifactsWritten(t *testing.T) {
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	for _, banned := range []string{".claude", "claude.md"} {
+
+	// Carve-out: the skill must be discoverable from .claude/skills/.
+	skillMd := filepath.Join(proj, ".claude", "skills", "go-guide", "SKILL.md")
+	if _, err := os.Stat(skillMd); err != nil {
+		t.Errorf("carve-out: expected projected skill at %s: %v", skillMd, err)
+	}
+
+	// Nothing beyond the carve-out: no richer Claude surface, no other tools.
+	for _, banned := range []string{
+		filepath.Join(".claude", "settings.json"),
+		".cursor",
+		".codex",
+		"CLAUDE.md",
+	} {
 		if _, err := os.Stat(filepath.Join(proj, banned)); err == nil {
 			t.Errorf("agnostic invariant violation: %s present after install", banned)
 		}

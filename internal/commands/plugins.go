@@ -18,6 +18,7 @@ import (
 	"github.com/samuelpkg/samuel/internal/plugin/registry"
 	"github.com/samuelpkg/samuel/internal/plugin/service"
 	"github.com/samuelpkg/samuel/internal/plugin/verify"
+	"github.com/samuelpkg/samuel/internal/translator/claude"
 	"github.com/samuelpkg/samuel/internal/ui"
 )
 
@@ -114,14 +115,14 @@ func buildService(projectDir string) (*service.Service, error) {
 	}
 
 	return &service.Service{
-		ProjectDir:  projectDir,
-		HomeDir:     home,
-		Sources:     sources,
-		Registry:    registry.NewClient(cacheDir),
-		Verifier:    verifier,
-		Policy:      verify.DefaultPolicy(),
-		OciEngine:   ociEngine,
-		Prompt:      prompt,
+		ProjectDir: projectDir,
+		HomeDir:    home,
+		Sources:    sources,
+		Registry:   registry.NewClient(cacheDir),
+		Verifier:   verifier,
+		Policy:     verify.DefaultPolicy(),
+		OciEngine:  ociEngine,
+		Prompt:     prompt,
 	}, nil
 }
 
@@ -191,17 +192,26 @@ func runInstall(cmd *cobra.Command, args []string) error {
 		return renderStructuredError(err)
 	}
 
+	// Project installed skill plugins into Claude Code's native skills
+	// folder (built-in carve-out). Side-effecting, so it runs before the
+	// JSON early-return. Skipped on dry-run and when no real write happened.
+	var skills *claude.SkillResult
+	if !dryRun {
+		skills = runClaudeSkills(cwd, false)
+	}
+
 	if JSONMode(cmd) {
 		ui.PrintJSON(commandPath(cmd), map[string]any{
-			"name":     res.Name,
-			"version":  res.Version,
-			"kind":     string(res.Kind),
-			"source":   res.Source,
-			"digest":   res.Digest,
-			"grants":   describeGrants(res.Grants),
-			"verified": res.Verified.Verified,
-			"reason":   res.Verified.Reason,
-			"dry_run":  dryRun,
+			"name":          res.Name,
+			"version":       res.Version,
+			"kind":          string(res.Kind),
+			"source":        res.Source,
+			"digest":        res.Digest,
+			"grants":        describeGrants(res.Grants),
+			"verified":      res.Verified.Verified,
+			"reason":        res.Verified.Reason,
+			"dry_run":       dryRun,
+			"claude_skills": claudeSkillsJSON(skills),
 		})
 		return nil
 	}
@@ -233,6 +243,7 @@ func runInstall(cmd *cobra.Command, args []string) error {
 		ui.ListItem(1, "capabilities: %d granted", len(res.Grants))
 	}
 	renderSignatureLines(res)
+	renderClaudeSkillsHuman(cwd, skills)
 	return nil
 }
 
@@ -307,12 +318,21 @@ func runUninstall(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return renderStructuredError(err)
 	}
+
+	// Reconcile Claude's skills folder so a removed skill plugin's
+	// projected entry is pruned. No-op when the plugin wasn't a skill.
+	var skills *claude.SkillResult
+	if !res.Skipped {
+		skills = runClaudeSkills(cwd, false)
+	}
+
 	if JSONMode(cmd) {
 		ui.PrintJSON(commandPath(cmd), map[string]any{
-			"name":    res.Name,
-			"version": res.Version,
-			"skipped": res.Skipped,
-			"mutations": len(res.Mutations),
+			"name":          res.Name,
+			"version":       res.Version,
+			"skipped":       res.Skipped,
+			"mutations":     len(res.Mutations),
+			"claude_skills": claudeSkillsJSON(skills),
 		})
 		return nil
 	}
@@ -321,6 +341,7 @@ func runUninstall(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	ui.Success("Uninstalled %s", res.Name)
+	renderClaudeSkillsHuman(cwd, skills)
 	return nil
 }
 
