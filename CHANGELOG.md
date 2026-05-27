@@ -7,6 +7,24 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Installed skill plugins are now usable by Claude Code** ([#38](https://github.com/samuelpkg/samuel/issues/38)).
+  A new built-in projection
+  ([`internal/translator/claude/skills.go`](internal/translator/claude/skills.go))
+  links each skill plugin under `.samuel/plugins/<name>/` into the
+  project's `.claude/skills/<name>/` so Claude Code's native skill loader
+  discovers it with no extra command. Runs automatically after `samuel
+  install` / `samuel uninstall` and on every `samuel sync`, gated by the
+  same `[translators.claude]` config as the CLAUDE.md mirror. Uses a
+  directory symlink (zero-copy, zero-drift) with a tree-copy fallback for
+  filesystems that reject symlinks; reconcile-based, so it prunes entries
+  for uninstalled plugins and never touches user-authored skills. This
+  restores the v1 behavior (skills reachable by Claude Code) that lapsed
+  when v2 moved plugins to `.samuel/plugins/` and dropped the project
+  symlink. Because `samuel run` shells out to the real tool CLI in the
+  project dir, the loop benefits from the same projection.
+
 ### Fixed
 
 - **OCI network policy wired end-to-end** at

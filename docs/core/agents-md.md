@@ -59,6 +59,17 @@ The mirror is a verbatim copy of the source `AGENTS.md` (per folder) with a head
 
 Absent configuration is treated as enabled (default-on). The opt-out is for explicit dissent, not opt-in — every project initialized before the carve-out shipped continues to receive mirror updates automatically.
 
+### Skill projection
+
+Claude Code also has a native skills folder (`.claude/skills/<name>/SKILL.md`), and it's the only major assistant that does (the others read `AGENTS.md`). So the same carve-out projects each installed **skill plugin** into it: for every `.samuel/plugins/<name>/` carrying a `SKILL.md`, Samuel creates `.claude/skills/<name>` so Claude Code discovers the skill with no extra command.
+
+- Runs automatically after `samuel install` / `samuel uninstall` and on every `samuel sync`, gated by the same `[translators.claude]` flag as the mirror.
+- A directory **symlink** by default (zero-copy, zero-drift), with a tree-copy fallback on filesystems that reject symlinks.
+- **Reconcile-based**: re-running prunes entries whose plugin was uninstalled and never touches a skill you authored by hand in `.claude/skills/`.
+- Because `samuel run` shells out to the real Claude Code CLI in the project directory, the autonomous loop sees the same projected skills.
+
+This restores v1 behavior (skills reachable by Claude Code) that lapsed when v2 moved plugins under `.samuel/plugins/`. See [#38](https://github.com/samuelpkg/samuel/issues/38).
+
 The non-Claude translator surface (Cursor rules, future tools, anything richer than a flat mirror) stays in plugins. The rationale for the scoped carve-out is documented in the [v2.0.0-rc.4 release notes](https://github.com/samuelpkg/samuel/releases/tag/v2.0.0-rc.4) and the source comment at [`internal/translator/claude/translator.go`](https://github.com/samuelpkg/samuel/blob/main/internal/translator/claude/translator.go).
 
 ## The 150-line CI gate

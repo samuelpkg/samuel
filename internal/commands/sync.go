@@ -70,6 +70,7 @@ func runSync(cmd *cobra.Command, _ []string) error {
 	}
 
 	mirror := runClaudeMirror(cwd, maxDepth, force, dryRun)
+	skills := runClaudeSkills(cwd, dryRun)
 
 	if JSONMode(cmd) {
 		ui.PrintJSON(commandPath(cmd), map[string]any{
@@ -85,12 +86,14 @@ func runSync(cmd *cobra.Command, _ []string) error {
 				"errors":  len(res.Errors),
 			},
 			"claude_mirror": claudeMirrorJSON(mirror),
+			"claude_skills": claudeSkillsJSON(skills),
 		})
 		return nil
 	}
 
 	renderSyncHuman(cwd, res, dryRun)
 	renderClaudeMirrorHuman(cwd, mirror)
+	renderClaudeSkillsHuman(cwd, skills)
 	return nil
 }
 
@@ -121,6 +124,64 @@ func runClaudeMirror(root string, maxDepth int, force, dryRun bool) *claude.Resu
 		return &claude.Result{Errors: []error{err}}
 	}
 	return res
+}
+
+// runClaudeSkills projects installed skill plugins into Claude Code's
+// native skills folder via the built-in carve-out, gated by the same
+// config flag as the CLAUDE.md mirror. Returns nil when disabled or when
+// the project has no samuel.toml yet (keeps bare invocations side-effect
+// free). It is reconcile-based and idempotent: safe to call after every
+// install, uninstall, and sync.
+func runClaudeSkills(root string, dryRun bool) *claude.SkillResult {
+	cfg, err := config.Load(root)
+	if err != nil || !cfg.ClaudeTranslatorEnabled() {
+		return nil
+	}
+	res, err := claude.ProjectSkills(claude.SkillOptions{RootDir: root, DryRun: dryRun})
+	if err != nil {
+		return &claude.SkillResult{Errors: []error{err}}
+	}
+	return res
+}
+
+func claudeSkillsJSON(r *claude.SkillResult) map[string]any {
+	if r == nil {
+		return nil
+	}
+	return map[string]any{
+		"linked":  r.Linked,
+		"pruned":  r.Pruned,
+		"skipped": r.Skipped,
+		"errors":  stringifyErrors(r.Errors),
+		"counts": map[string]int{
+			"linked":  len(r.Linked),
+			"pruned":  len(r.Pruned),
+			"skipped": len(r.Skipped),
+			"errors":  len(r.Errors),
+		},
+	}
+}
+
+func renderClaudeSkillsHuman(root string, r *claude.SkillResult) {
+	if r == nil {
+		return
+	}
+	if len(r.Linked)+len(r.Pruned)+len(r.Errors) == 0 {
+		return
+	}
+	ui.Print("")
+	ui.Bold("Claude skills")
+	for _, p := range r.Linked {
+		rel, _ := filepath.Rel(root, p)
+		ui.SuccessItem(1, "link %s", rel)
+	}
+	for _, p := range r.Pruned {
+		rel, _ := filepath.Rel(root, p)
+		ui.Dim("  - prune %s (plugin removed)", rel)
+	}
+	for _, e := range r.Errors {
+		ui.ErrorItem(1, "%v", e)
+	}
 }
 
 func claudeMirrorJSON(r *claude.Result) map[string]any {

@@ -3,14 +3,17 @@ name: Agnostic check
 # RFD 0002: Samuel v2 is agent-agnostic with a deliberate, scoped
 # carve-out for Claude. The carve-out exists because Claude Code is the
 # only major coding assistant that does not read AGENTS.md natively, so
-# the trivial AGENTS.md → CLAUDE.md mirror is shipped as a built-in
-# translator under internal/translator/claude/. Every richer translator
-# (Cursor rules, future tools, anything non-trivial) still belongs in a
-# plugin.
+# two trivial projections ship as built-ins under
+# internal/translator/claude/: the AGENTS.md → CLAUDE.md mirror, and the
+# skill projection that links installed skill plugins into Claude Code's
+# native skills folder (samuel#38). Every richer translator (Cursor
+# rules, future tools, anything non-trivial) still belongs in a plugin.
 #
 # Concretely: CLAUDE.md may appear in framework code; .claude/, .cursor/,
 # .codex/, "Cursor", and "Codex CLI" may not. Any line marked
-# "agnostic-allow" is an explicit migration helper opt-out.
+# "agnostic-allow" is an explicit, reviewed opt-out — used by PRD-mandated
+# migration helpers (e.g. the v1 leftover hint) and by the .claude/skills/
+# carve-out in internal/translator/claude/skills.go.
 
 on:
   push:
