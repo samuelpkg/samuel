@@ -1,5 +1,7 @@
-// This file extends the Claude carve-out with skill projection: it
-// surfaces installed skill plugins (which live under the agnostic
+package claude
+
+// Skill projection extends the Claude carve-out: it surfaces installed
+// skill plugins (which live under the agnostic
 // <root>/.samuel/plugins/<name>/) in Claude Code's native skills folder
 // so its loader discovers them with no extra command.
 //
@@ -14,7 +16,6 @@
 // reject symlinks (e.g. Windows without developer mode). ProjectSkills
 // reconciles the whole folder, so it is idempotent and self-healing —
 // run it after install, uninstall, or sync.
-package claude
 
 import (
 	"fmt"
