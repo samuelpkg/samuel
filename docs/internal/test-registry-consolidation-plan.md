@@ -12,7 +12,7 @@ eight fixtures test repo-level behaviors that subpath fetches can't
 exercise; three more are explicitly carved out by RFD 0012 §3
 ("non-negotiable"). The right consolidation is **not** a monorepo —
 it's a *reproducible publication pipeline* (RFD 0013) that treats the
-framework tree's [`samuel-test-registry/fixtures/`](../../samuel-test-registry/fixtures/)
+framework tree's [`samuel-test-registry/fixtures/`](https://github.com/samuelpkg/samuel-test-registry/tree/main/fixtures/)
 as the single source of truth and the per-repo published artifacts as
 generated outputs.
 
@@ -24,7 +24,7 @@ This document walks through why, fixture by fixture, and what
 [RFD 0012](../rfd/0012.md) consolidated 70 first-party
 `samuelpkg/samuel-*` skill repos into subpaths of
 `samuelpkg/skills`. The protocol path that made it work is in
-[`internal/plugin/source/source.go`](../../internal/plugin/source/source.go):
+[`internal/plugin/source/source.go`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/source/source.go):
 the fetcher honors `req.Subpath` on both git-clone and file://
 transports, so a registry entry can say `repo = "github.com/samuelpkg/skills",
 subpath = "<name>", latest = "main"` and the install pipeline pulls
@@ -43,9 +43,9 @@ constrains the publication shape.
 | Fixture | What it tests | Why subpath doesn't fit |
 |---|---|---|
 | `samuel-test-skill-basic` | Happy-path install + manifest + lockfile | OK — could in principle migrate. But moving it alone provides no consolidation win. |
-| `samuel-test-skill-tagged-v` | rc.6: registry says `1.0.0`, repo tags `v1.0.0` | The `v`-prefix fallback in [`source.go:170-180`](../../internal/plugin/source/source.go) runs on **repo tags**, not subpath. A monorepo's tags would apply to the whole tree, not one subpath. |
+| `samuel-test-skill-tagged-v` | rc.6: registry says `1.0.0`, repo tags `v1.0.0` | The `v`-prefix fallback in [`source.go:170-180`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/source/source.go) runs on **repo tags**, not subpath. A monorepo's tags would apply to the whole tree, not one subpath. |
 | `samuel-test-skill-tagged-bare` | rc.6 fallback: registry says `1.0.0`, repo tags `1.0.0` | Same as above. Plus this fixture exists *specifically* because the repo's only tag is bare-semver — incompatible with a monorepo where some siblings are tagged `vX.Y.Z`. |
-| `samuel-test-skill-with-git` | rc.9: `.git/` is stripped on install | Tests `fetchGit`'s post-clone cleanup at [`source.go:200`](../../internal/plugin/source/source.go). Subpath fetch goes through a different code path (the clone happens once, then the subpath is selected from the cloned tree). The bug being protected against can't be exercised. |
+| `samuel-test-skill-with-git` | rc.9: `.git/` is stripped on install | Tests `fetchGit`'s post-clone cleanup at [`source.go:200`](https://github.com/samuelpkg/samuel/blob/main/internal/plugin/source/source.go). Subpath fetch goes through a different code path (the clone happens once, then the subpath is selected from the cloned tree). The bug being protected against can't be exercised. |
 | `samuel-test-skill-updatable` | 1.0.0 → 1.1.0 upgrade path | Requires two tagged commits on the same repo. A monorepo's tags can't isolate a single subpath's version history — tagging `vX.Y.Z` on the monorepo implies "every subpath is at vX.Y.Z," which breaks the other fixtures' tag-shape contracts. |
 | `samuel-test-skill-signed` | PRD 0008: signed bundle, matching OIDC | **RFD 0012 §3 non-negotiable.** Cosign identity is keyed to the workflow path; consolidating into one repo would flatten the trust boundary the test is built to verify. |
 | `samuel-test-skill-unsigned` | PRD 0008: fail-closed without `--allow-unsigned` | Same as above (the "no bundle" case must coexist alongside "real bundle" with no contamination between identity assertions). |
@@ -72,7 +72,7 @@ N-way CI, etc.) but is **not** the right model for test fixtures.
 
 ## Where the actual pain lives
 
-Walking through the [`samuel-test-registry/README.md`](../../samuel-test-registry/README.md)
+Walking through the [`samuel-test-registry/README.md`](https://github.com/samuelpkg/samuel-test-registry/blob/main/README.md)
 publication recipe with fresh eyes, the pain points are:
 
 1. **Publication is undocumented past the README's bash recipe.** The
@@ -133,7 +133,7 @@ nightly tests actually exercise.
 ### 3. Retire the README publish recipe
 
 Once (1) and (2) are in, the
-[`samuel-test-registry/README.md`](../../samuel-test-registry/README.md)
+[`samuel-test-registry/README.md`](https://github.com/samuelpkg/samuel-test-registry/blob/main/README.md)
 "Publishing" section becomes:
 
 ```markdown
