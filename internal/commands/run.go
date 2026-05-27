@@ -39,6 +39,11 @@ Bare ` + "`samuel run`" + ` is smart:
   - prd.toon exists  → shows status (read-only, exit 0)
   - prd.toon missing → prints actionable help (exit 1)
 
+One-shot from a prompt: ` + "`samuel run \"<task>\"`" + ` generates a PRD from the
+task, breaks it into tasks, then (after confirming, unless --yes) runs the
+loop — all in one. A positional that isn't a methodology is treated as the
+task prompt.
+
 Subcommands:
   init       Initialize .samuel/run/
   start      Begin or resume the loop
@@ -83,6 +88,14 @@ func init() {
 	runCmd.AddCommand(runInitCmd, runStartCmd, runStatusCmd, runPilotCmd, runConvertCmd, runTasksCmd)
 	runCmd.AddCommand(runDoneCmd, runSkipCmd, runResetCmd, runEnqueueCmd, runTaskCmd)
 	runTaskCmd.AddCommand(runTaskAddCmd)
+
+	// Flags for the one-shot prompt pipeline: `samuel run "<task>"`.
+	runCmd.Flags().String("ai-tool", "claude", "Agent adapter for `samuel run \"<task>\"` (claude|codex|copilot|gemini|kiro)")
+	runCmd.Flags().String("sandbox", "host", "Sandbox mode for `samuel run \"<task>\"` (host|oci)")
+	runCmd.Flags().Int("max-iterations", 50, "Max loop iterations for `samuel run \"<task>\"`")
+	runCmd.Flags().Int("iterations", 0, "Override max iterations for this run")
+	runCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation before the loop starts")
+	runCmd.Flags().Bool("dry-run", false, "Show the PRD-generation prompt + planned path without running")
 
 	// init flags
 	runInitCmd.Flags().String("prd", "", "Path to PRD markdown to convert")
@@ -129,6 +142,15 @@ func runRunBare(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("getwd: %w", err)
 	}
+	// A positional arg that isn't a known methodology is a freeform task
+	// prompt: generate a PRD, break it into tasks, and run the loop in one
+	// shot. `samuel run` (no args) and `samuel run ralph` keep their
+	// methodology behavior.
+	if len(args) == 1 {
+		if _, isMethodology := methodologyAliases[args[0]]; !isMethodology {
+			return runRunFromPrompt(cmd, args[0])
+		}
+	}
 	methodology := resolveMethodology(args)
 	if methodology != "ralph" {
 		return fmt.Errorf("samuel run: only the built-in 'ralph' methodology is available in v2.0; got %q", methodology)
@@ -167,6 +189,84 @@ func resolveMethodology(args []string) string {
 	return "ralph"
 }
 
+// runRunFromPrompt is the one-shot pipeline behind `samuel run "<task>"`:
+// it generates a PRD from the freeform prompt, converts it into the task
+// queue, then (after a confirmation, unless --yes) runs the Ralph loop.
+func runRunFromPrompt(cmd *cobra.Command, prompt string) error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("getwd: %w", err)
+	}
+	aiTool, _ := cmd.Flags().GetString("ai-tool")
+	if !agents.IsValid(aiTool) {
+		return fmt.Errorf("unsupported agent %q (supported: %v)", aiTool, agents.List())
+	}
+	sandboxMode, _ := cmd.Flags().GetString("sandbox")
+	maxIter, _ := cmd.Flags().GetInt("max-iterations")
+	iterations, _ := cmd.Flags().GetInt("iterations")
+	yes, _ := cmd.Flags().GetBool("yes")
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
+
+	if _, lerr := config.Load(cwd); lerr != nil {
+		return fmt.Errorf("project not initialized — run `samuel init` first")
+	}
+	if err := os.MkdirAll(tasksDir(cwd), 0o755); err != nil {
+		return fmt.Errorf("mkdir .samuel/tasks: %w", err)
+	}
+	if err := os.MkdirAll(prd.RunPath(cwd), 0o755); err != nil {
+		return fmt.Errorf("mkdir .samuel/run: %w", err)
+	}
+	prdPath := nextPRDPath(cwd, prompt)
+
+	// Phase 1 — generate the PRD from the prompt.
+	if dryRun {
+		ui.Bold("samuel run (dry-run) — would generate a PRD, then run the loop")
+		ui.Print("  Agent:    %s", aiTool)
+		ui.Print("  PRD path: %s", prdPath)
+		ui.Print("")
+		ui.Dim("Generation prompt:")
+		ui.Print("%s", buildPRDPrompt(prompt, prdPath))
+		return nil
+	}
+	ui.Info("Generating PRD for: %q", prompt)
+	ui.Dim("  %s → %s", aiTool, prdPath)
+	if _, err := generatePRD(context.Background(), cwd, aiTool, prompt, prdPath, sandboxMode); err != nil {
+		return fmt.Errorf("PRD generation failed: %w", err)
+	}
+	if _, statErr := os.Stat(prdPath); statErr != nil {
+		return fmt.Errorf("agent did not write a PRD at %s — re-run, or write one and use `samuel run init --prd <path>`", prdPath)
+	}
+
+	// Phase 2 — convert the markdown PRD into the task queue (prd.toon).
+	cfg := prd.AutoConfig{
+		MaxIterations: maxIter,
+		QualityChecks: detectQualityChecks(cwd),
+		AITool:        aiTool,
+		PromptFile:    filepath.Join(prd.RunDir, prd.PromptFile),
+		Sandbox:       sandboxMode,
+		Methodology:   "ralph",
+	}
+	p, err := initFromPRD(cwd, prdPath, cfg)
+	if err != nil {
+		return err
+	}
+	if len(p.Tasks) == 0 {
+		return fmt.Errorf("generated PRD %s produced no tasks — review it and run `samuel run init --prd %s` once the `### N.M` task headings are present", prdPath, prdPath)
+	}
+	if iterations > 0 {
+		p.Config.MaxIterations = iterations
+	}
+
+	// Phase 3 — review, then run the loop (executeLoop confirms unless --yes).
+	ui.Success("PRD ready: %s", prdPath)
+	ui.Print("  Tasks (%d):", len(p.Tasks))
+	for _, t := range p.Tasks {
+		ui.ListItem(1, "%s %s", t.ID, t.Title)
+	}
+	ui.Print("")
+	return executeLoop(cwd, p, false, false, yes)
+}
+
 // --- init ---
 
 func runRunInit(cmd *cobra.Command, _ []string) error {
@@ -199,30 +299,8 @@ func runRunInit(cmd *cobra.Command, _ []string) error {
 		SandboxImage:  sandboxImage,
 		Methodology:   methodology,
 	}
-	var p *prd.AutoPRD
-	if prdPath != "" {
-		tasksPath := prd.FindTasksFile(prdPath)
-		converted, err := prd.ConvertMarkdownToPRD(prdPath, tasksPath)
-		if err != nil {
-			return err
-		}
-		p = converted
-		p.Config = cfg
-		// Issue #4: if the conversion finds zero tasks, warn the user
-		// with the exact shapes the parser accepts. Silently producing
-		// an empty loop is the failure mode that wasted a manual test
-		// in rc.5; an explicit hint is cheaper than another round-trip.
-		if len(p.Tasks) == 0 {
-			ui.Warn("PRD parsed but no tasks recognized. Accepted formats:")
-			ui.ListItem(1, "inline: `### N.M Title` headings under a `## Tasks` (or `## Implementation`, `## Steps`, `## Work Items`) section in the PRD")
-			ui.ListItem(1, "companion: a `tasks-%s` file alongside the PRD with `- [ ] N.M Title` checklist lines", filepath.Base(prdPath))
-			ui.Dim("Run `samuel run enqueue <title>` to add tasks manually, then `samuel run start`.")
-		}
-	} else {
-		p = prd.NewAutoPRD(filepath.Base(cwd), "Autonomous loop project")
-		p.Config = cfg
-	}
-	if err := p.Save(prd.PRDPath(cwd)); err != nil {
+	p, err := initFromPRD(cwd, prdPath, cfg)
+	if err != nil {
 		return err
 	}
 	progressPath := filepath.Join(runDir, prd.ProgressFile)
@@ -251,6 +329,41 @@ func runRunInit(cmd *cobra.Command, _ []string) error {
 	ui.Print("")
 	ui.Info("Next: samuel run start")
 	return nil
+}
+
+// initFromPRD builds and saves the run-state PRD (prd.toon). When
+// prdPath is non-empty it converts that markdown PRD (plus any companion
+// tasks file) into tasks; otherwise it seeds an empty autonomous-loop
+// PRD. Shared by `run init` and the one-shot `samuel run "<prompt>"`
+// pipeline.
+func initFromPRD(cwd, prdPath string, cfg prd.AutoConfig) (*prd.AutoPRD, error) {
+	var p *prd.AutoPRD
+	if prdPath != "" {
+		tasksPath := prd.FindTasksFile(prdPath)
+		converted, err := prd.ConvertMarkdownToPRD(prdPath, tasksPath)
+		if err != nil {
+			return nil, err
+		}
+		p = converted
+		p.Config = cfg
+		// Issue #4: if the conversion finds zero tasks, warn the user
+		// with the exact shapes the parser accepts. Silently producing
+		// an empty loop is the failure mode that wasted a manual test
+		// in rc.5; an explicit hint is cheaper than another round-trip.
+		if len(p.Tasks) == 0 {
+			ui.Warn("PRD parsed but no tasks recognized. Accepted formats:")
+			ui.ListItem(1, "inline: `### N.M Title` headings under a `## Tasks` (or `## Implementation`, `## Steps`, `## Work Items`) section in the PRD")
+			ui.ListItem(1, "companion: a `tasks-%s` file alongside the PRD with `- [ ] N.M Title` checklist lines", filepath.Base(prdPath))
+			ui.Dim("Run `samuel run enqueue <title>` to add tasks manually, then `samuel run start`.")
+		}
+	} else {
+		p = prd.NewAutoPRD(filepath.Base(cwd), "Autonomous loop project")
+		p.Config = cfg
+	}
+	if err := p.Save(prd.PRDPath(cwd)); err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 func detectQualityChecks(cwd string) []string {
@@ -311,6 +424,14 @@ func runRunStart(cmd *cobra.Command, _ []string) error {
 	}
 
 	yes, _ := cmd.Flags().GetBool("yes")
+	return executeLoop(cwd, p, dryRun, profile, yes)
+}
+
+// executeLoop runs the Ralph autonomous loop for p. Unless yes (or
+// dryRun) it first asks for confirmation on stdin, since the loop spends
+// tokens and writes code. Shared by `run start` and the one-shot
+// `samuel run "<prompt>"` pipeline so both gate the loop identically.
+func executeLoop(cwd string, p *prd.AutoPRD, dryRun, profile, yes bool) error {
 	if !yes && !dryRun {
 		fmt.Fprintf(os.Stdout, "Start autonomous loop on %s using %s for %d iterations? [y/N] ", cwd, p.Config.AITool, p.Config.MaxIterations)
 		var ans string

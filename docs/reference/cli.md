@@ -162,7 +162,30 @@ Short: Refresh registry / update plugins
 
 ## `samuel run`
 
-The methodology runner. Bare `samuel run` is a dispatcher — flags live on the subcommands below, not on the top-level command. `samuel auto` is a permanent alias for `samuel run start`.
+The methodology runner. Bare `samuel run` is a dispatcher — most flags live on the subcommands below. `samuel auto` is a permanent alias for `samuel run start`.
+
+### `samuel run "<task>"` (one-shot from a prompt)
+
+Pass a freeform task as the positional argument and Samuel does the whole pipeline in one command: it asks the agent to write a PRD (`.samuel/tasks/NNNN-prd-<slug>.md`), breaks it into tasks, converts them into `prd.toon`, then — after a confirmation, unless `--yes` — runs the Ralph loop.
+
+```bash
+samuel run "build an e2e test for the login API"
+samuel run "add pagination to the users endpoint" --yes      # unattended
+samuel run "refactor the auth middleware" --dry-run           # show the PRD-gen prompt only
+```
+
+A positional argument that is **not** a known methodology (`ralph`/`rw`) is treated as a task prompt; `samuel run` (no args) and `samuel run ralph` keep their existing behaviour.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--ai-tool <name>` | `claude` | Agent adapter: `claude`, `codex`, `copilot`, `gemini`, `kiro`. |
+| `--sandbox <mode>` | `host` | `host` or `oci`. |
+| `--max-iterations <n>` | `50` | Maximum loop iterations. |
+| `--iterations <n>` | – | Override max iterations for this run. |
+| `-y`, `--yes` | `false` | Skip the confirmation before the loop starts (fully unattended). |
+| `--dry-run` | `false` | Print the PRD-generation prompt + planned path, then stop. No agent call, no writes. |
+
+If the generated PRD has no recognised `### N.M` task headings, Samuel stops and points you at `samuel run init --prd <path>` — the markdown is preserved for editing.
 
 ### `samuel run init`
 
