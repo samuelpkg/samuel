@@ -67,20 +67,35 @@ func (s *Server) Listen() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	s.mu.Lock()
 	s.listener = l
+	s.mu.Unlock()
 	return s.SocketPath, nil
 }
 
 // Serve accepts connections until Stop is called. Each connection is
 // handled in its own goroutine.
+//
+// The listener is read once under the lock into a local so the accept
+// loop never touches the shared field concurrently with Stop. Each
+// per-connection wg.Add happens under the same lock that guards the
+// stopped flag, so it can never race Stop's wg.Wait: once Stop has set
+// stopped, Serve adds nothing more, and any earlier Add is ordered
+// before Wait by the mutex.
 func (s *Server) Serve() error {
-	if s.listener == nil {
+	s.mu.Lock()
+	l := s.listener
+	s.mu.Unlock()
+	if l == nil {
 		if _, err := s.Listen(); err != nil {
 			return err
 		}
+		s.mu.Lock()
+		l = s.listener
+		s.mu.Unlock()
 	}
 	for {
-		conn, err := s.listener.Accept()
+		conn, err := l.Accept()
 		if err != nil {
 			s.mu.Lock()
 			stopped := s.stopped
@@ -90,7 +105,14 @@ func (s *Server) Serve() error {
 			}
 			return err
 		}
+		s.mu.Lock()
+		if s.stopped {
+			s.mu.Unlock()
+			_ = conn.Close()
+			return nil
+		}
 		s.wg.Add(1)
+		s.mu.Unlock()
 		go func(c net.Conn) {
 			defer s.wg.Done()
 			s.handle(c)
@@ -98,13 +120,19 @@ func (s *Server) Serve() error {
 	}
 }
 
-// Stop closes the listener and waits for in-flight handlers.
+// Stop closes the listener and waits for in-flight handlers. Safe to
+// call multiple times; subsequent calls are no-ops.
 func (s *Server) Stop() error {
 	s.mu.Lock()
+	already := s.stopped
 	s.stopped = true
+	l := s.listener
 	s.mu.Unlock()
-	if s.listener != nil {
-		_ = s.listener.Close()
+	if already {
+		return nil
+	}
+	if l != nil {
+		_ = l.Close()
 	}
 	s.wg.Wait()
 	_ = removeIfExists(s.SocketPath)

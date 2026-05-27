@@ -35,7 +35,7 @@ func TestNewSession_BindsSocketAndServes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
-	defer sess.Stop()
+	defer func() { _ = sess.Stop() }()
 
 	if _, err := os.Stat(sess.SocketPath); err != nil {
 		t.Errorf("socket not created at %s: %v", sess.SocketPath, err)
