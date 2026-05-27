@@ -9,6 +9,18 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **One-shot `samuel run "<task>"`.** Pass a freeform task and Samuel runs
+  the whole pipeline in one command: it asks the agent to write a PRD under
+  `.samuel/tasks/NNNN-prd-<slug>.md`, breaks it into `### N.M` tasks,
+  converts them into `prd.toon`, then — after a confirmation, unless
+  `--yes` — runs the Ralph loop. A positional that isn't a methodology
+  (`ralph`/`rw`) is treated as the task prompt; `samuel run` and `samuel
+  run ralph` are unchanged. The PRD-generation prompt ships built-in (no
+  plugin to install), and `--dry-run` prints it without calling the agent.
+  Because the loop already shells out to the same tool CLI, no new
+  execution path is introduced. New: `internal/commands/prdgen.go`; the
+  init→loop logic is shared with `run init`/`run start` via the extracted
+  `initFromPRD`/`executeLoop` helpers.
 - **Installed skill plugins are now usable by Claude Code** ([#38](https://github.com/samuelpkg/samuel/issues/38)).
   A new built-in projection
   ([`internal/translator/claude/skills.go`](internal/translator/claude/skills.go))
