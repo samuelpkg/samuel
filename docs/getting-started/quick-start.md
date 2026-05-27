@@ -40,7 +40,7 @@ samuel search typescript
 ```text
 samuel-typescript          v1.0.0   skill   TypeScript guardrails + idioms
 samuel-react               v1.0.0   skill   React component conventions
-samuel-claude-translator   v1.0.0   wasm    emits CLAUDE.md from AGENTS.md
+samuel-tailwind            v1.0.0   skill   Tailwind utility conventions
 ```
 
 Install the TypeScript skill:
@@ -73,7 +73,7 @@ sync          ✓ healthy
 samuel-typescript ✓ healthy
 
 4/4 plugins healthy.
-Tip: install `samuel-claude-translator` to mirror AGENTS.md → CLAUDE.md (claude found on PATH).
+Note: claude found on PATH — `AGENTS.md → CLAUDE.md` mirroring is built in and runs on every `samuel sync`.
 ```
 
 `samuel doctor --fix` reinstalls anything reporting unhealthy. `samuel doctor --json` emits the same data for CI.
