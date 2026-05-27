@@ -8,6 +8,13 @@ project_name: samuel
 before:
   hooks:
     - go mod tidy
+    # Generate shell completions into the archive so the Homebrew cask can
+    # install them. Casks can't run the formula-only
+    # generate_completions_from_executable, so we ship pre-generated files.
+    - mkdir -p completions
+    - sh -c "go run ./cmd/samuel completion bash > completions/samuel.bash"
+    - sh -c "go run ./cmd/samuel completion zsh > completions/samuel.zsh"
+    - sh -c "go run ./cmd/samuel completion fish > completions/samuel.fish"
 
 builds:
   - id: samuel
@@ -39,6 +46,9 @@ archives:
     files:
       - README.md
       - LICENSE
+      - completions/samuel.bash
+      - completions/samuel.zsh
+      - completions/samuel.fish
 
 checksum:
   name_template: 'checksums.txt'
@@ -134,24 +144,38 @@ release:
 
     **Full Changelog**: https://github.com/samuelpkg/samuel/compare/{{ .PreviousTag }}...{{ .Tag }}
 
-# Homebrew tap publication. The framework lives under samuelpkg, but
-# the tap stays at ar4mirez/homebrew-tap (the v1 tap) so every existing
-# `brew install samuel` user transparently upgrades to v2 on the next
-# `brew update`. The v1 deprecation messaging at RELEASE-DAY.md covers
-# the implications. Requires HOMEBREW_TAP_GITHUB_TOKEN — a fine-grained
-# PAT scoped to ar4mirez/homebrew-tap with Contents: read/write.
-brews:
+# Homebrew tap publication (cask). The framework lives under samuelpkg,
+# but the tap stays at ar4mirez/homebrew-tap (the v1 tap) so existing
+# `brew install samuel` users keep upgrading transparently — a
+# tap_migrations.json entry in the tap redirects the old `samuel` formula
+# to this cask. Requires HOMEBREW_TAP_GITHUB_TOKEN — a fine-grained PAT
+# scoped to ar4mirez/homebrew-tap with Contents: read/write.
+#
+# Migrated from `brews` (deprecated since goreleaser v2.10/2.16) per #47.
+# Post-first-cask-release, delete the stale Formula/samuel.rb from the tap.
+homebrew_casks:
   - name: samuel
     repository:
       owner: ar4mirez
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    directory: Formula
+    directory: Casks
     homepage: "https://samuelpkg.github.io/samuel/"
     description: "Rails for AI coding assistants"
-    license: "MIT"
-    install: |
-      bin.install "samuel"
-      generate_completions_from_executable(bin/"samuel", "completion")
-    test: |
-      system "#{bin}/samuel", "version"
+    binaries:
+      - samuel
+    completions:
+      bash: completions/samuel.bash
+      zsh: completions/samuel.zsh
+      fish: completions/samuel.fish
+    # The legacy `samuel` formula → cask migration is handled by
+    # tap_migrations.json in the tap (added post-first-release), so no
+    # `conflicts` stanza is needed here.
+    # Binaries downloaded via a cask are quarantined by Gatekeeper on
+    # macOS; strip the attribute so the freshly installed CLI runs.
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/samuel"]
+          end
