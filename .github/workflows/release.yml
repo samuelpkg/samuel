@@ -52,8 +52,10 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # HOMEBREW_TAP_GITHUB_TOKEN is wired but unused while the
-          # brews block in .goreleaser.yaml is commented out for the
-          # v2 alpha line (avoids overwriting v1's `brew install
-          # samuel` formula). Re-enable at v2.0.0 GA.
+          # HOMEBREW_TAP_GITHUB_TOKEN authenticates the Homebrew tap
+          # publish: the active `brews` block in .goreleaser.yaml writes
+          # the formula to ar4mirez/homebrew-tap on every tag, so
+          # `brew install samuel` upgrades v1 users to v2 transparently.
+          # NOTE: `brews` is deprecated in current goreleaser (see #47) —
+          # migrate to `homebrew_casks` before a future release removes it.
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
