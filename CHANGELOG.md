@@ -7,6 +7,8 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v2.4.0-rc.1] — One-shot `samuel run "<task>"` + skills usable by Claude Code
+
 ### Added
 
 - **One-shot `samuel run "<task>"`.** Pass a freeform task and Samuel runs
