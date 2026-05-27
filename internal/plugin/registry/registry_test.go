@@ -152,6 +152,44 @@ func TestResolveVersion_StarReturnsLatest(t *testing.T) {
 	}
 }
 
+// Upstream plugins pin to a moving git ref ("main"), which `samuel search`
+// prints as `name@main`. Installing that explicit ref must behave like the
+// default install (which resolves p.Latest) instead of failing semver
+// parsing. Regression for the `install name@main` UX bug.
+func TestResolveVersion_UpstreamRefConstraint(t *testing.T) {
+	p := Plugin{Latest: "main", Upstream: true} // no SemVer Versions
+	// Explicit ref matching latest resolves to that ref.
+	v, err := ResolveVersion(p, "main", false)
+	if err != nil {
+		t.Fatalf("ResolveVersion(main): %v", err)
+	}
+	if v != "main" {
+		t.Errorf("got %q, want \"main\"", v)
+	}
+	// Default (no constraint) resolves to the same ref — the two paths
+	// must agree.
+	if d, _ := ResolveVersion(p, "", false); d != v {
+		t.Errorf("default %q != explicit %q", d, v)
+	}
+}
+
+func TestResolveVersion_UnknownRefRejected(t *testing.T) {
+	p := Plugin{Latest: "main", Upstream: true}
+	if _, err := ResolveVersion(p, "mian", false); err == nil {
+		t.Errorf("a non-advertised ref should fail fast, not pass through")
+	}
+}
+
+// A listed version that isn't the latest is still accepted as a literal
+// ref even when it doesn't parse as a SemVer range candidate set.
+func TestResolveVersion_ListedRefAccepted(t *testing.T) {
+	p := Plugin{Latest: "main", Versions: []string{"main", "next"}, Upstream: true}
+	v, err := ResolveVersion(p, "next", false)
+	if err != nil || v != "next" {
+		t.Errorf("got (%q, %v), want (\"next\", nil)", v, err)
+	}
+}
+
 func TestSearch_RanksByRelevance(t *testing.T) {
 	path := writeFixtureFile(t)
 	c := NewClient(t.TempDir())

@@ -213,7 +213,19 @@ func ResolveVersion(p Plugin, constraint string, allowPrerelease bool) (string, 
 	}
 	r, err := semver.ParseRange(constraint)
 	if err != nil {
-		return "", err
+		// The constraint isn't a SemVer range. Upstream plugins
+		// (upstream = true) are pinned to a moving git ref such as
+		// "main" rather than a SemVer tag, and `samuel search` prints
+		// `name@<latest>`. Accept a constraint that names the ref the
+		// registry advertises so `install name@main` behaves exactly
+		// like the default `install name` (which resolves p.Latest) —
+		// the source layer resolves the ref. Anything the registry does
+		// not advertise still fails fast here, so typos don't silently
+		// become bogus git fetches.
+		if constraint == p.Latest || containsVersion(cand, constraint) {
+			return constraint, nil
+		}
+		return "", fmt.Errorf("registry: %q is not a version range and is not an advertised ref (latest %q): %w", constraint, p.Latest, err)
 	}
 	parsed := make([]semver.Version, 0, len(cand))
 	for _, c := range cand {
@@ -228,6 +240,16 @@ func ResolveVersion(p Plugin, constraint string, allowPrerelease bool) (string, 
 		return "", err
 	}
 	return v.String(), nil
+}
+
+// containsVersion reports whether s appears in versions.
+func containsVersion(versions []string, s string) bool {
+	for _, v := range versions {
+		if v == s {
+			return true
+		}
+	}
+	return false
 }
 
 // Search returns matching plugin entries from idx, ranked by simple
