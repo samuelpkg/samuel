@@ -27,6 +27,16 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`samuel install <name>@main` now works for upstream plugins.**
+  `samuel search` prints entries as `name@<latest>`, which for upstream
+  plugins (`upstream = true`) is a moving git ref like `main` — but
+  `install name@main` failed with `semver: "main" is not
+  MAJOR.MINOR.PATCH`, while the bare `install name` succeeded. The two
+  paths now agree: `registry.ResolveVersion` treats a constraint that
+  names the registry-advertised ref (matching `latest` or a listed
+  version) as a literal ref for the source layer to resolve, instead of
+  forcing it through SemVer-range parsing. Non-advertised refs still fail
+  fast so typos don't become bogus git fetches.
 - **OCI network policy wired end-to-end** at
   [`internal/sandbox/sandbox.go`](internal/sandbox/sandbox.go) and the
   new
