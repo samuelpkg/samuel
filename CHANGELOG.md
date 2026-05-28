@@ -7,6 +7,8 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v2.4.0-rc.2] — Homebrew cask migration
+
 ### Changed
 
 - **Homebrew distribution moved from a formula to a cask** ([#47](https://github.com/samuelpkg/samuel/issues/47)).
@@ -1408,7 +1410,8 @@ GA / beta / `rc.1` milestones (v2.0.0, v2.1.0, …, the betas) are documented
 above but were never tagged — only their `-rc.1` tags exist — so they have
 no compare link and render as plain text.
 -->
-[Unreleased]: https://github.com/samuelpkg/samuel/compare/v2.4.0-rc.1...HEAD
+[Unreleased]: https://github.com/samuelpkg/samuel/compare/v2.4.0-rc.2...HEAD
+[v2.4.0-rc.2]: https://github.com/samuelpkg/samuel/compare/v2.4.0-rc.1...v2.4.0-rc.2
 [v2.4.0-rc.1]: https://github.com/samuelpkg/samuel/compare/v2.3.0-rc.1...v2.4.0-rc.1
 [v2.0.0-rc.16]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.15...v2.0.0-rc.16
 [v2.0.0-rc.15]: https://github.com/samuelpkg/samuel/compare/v2.0.0-rc.14...v2.0.0-rc.15
