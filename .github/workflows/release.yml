@@ -56,9 +56,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # HOMEBREW_TAP_GITHUB_TOKEN authenticates the Homebrew tap
-          # publish: the active `brews` block in .goreleaser.yaml writes
-          # the formula to ar4mirez/homebrew-tap on every tag, so
-          # `brew install samuel` upgrades v1 users to v2 transparently.
-          # NOTE: `brews` is deprecated in current goreleaser (see #47) —
-          # migrate to `homebrew_casks` before a future release removes it.
+          # publish: the `homebrew_casks` block in .goreleaser.yaml writes
+          # the cask to ar4mirez/homebrew-tap on every tag, so
+          # `brew install ar4mirez/tap/samuel` resolves the latest release.
+          # Existing formula users are auto-migrated via the tap's
+          # tap_migrations.json. Migration history: #47.
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
