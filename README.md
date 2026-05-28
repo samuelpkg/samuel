@@ -27,6 +27,15 @@ brew update
 brew install ar4mirez/tap/samuel
 ```
 
+> **Upgrading from a previous `samuel` formula install?** v2.4.0-rc.2
+> switched the tap from a formula to a cask. `brew upgrade` won't migrate
+> an already-installed formula automatically; run this one-time transition:
+>
+> ```bash
+> brew uninstall --formula samuel
+> brew install ar4mirez/tap/samuel
+> ```
+
 **curl install script:**
 
 ```bash
