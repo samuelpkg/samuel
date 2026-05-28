@@ -13,13 +13,22 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Homebrew distribution moved from a formula to a cask** ([#47](https://github.com/samuelpkg/samuel/issues/47)).
   `.goreleaser.yaml` migrates off the deprecated `brews` key to
-  `homebrew_casks`. `brew install ar4mirez/tap/samuel` is unchanged for
-  users, and existing formula installs auto-migrate to the cask via the
-  tap's `tap_migrations.json`. Shell completions (bash/zsh/fish) are now
-  generated into the release archive and installed by the cask (casks
-  can't run the formula-only `generate_completions_from_executable`), and
-  a macOS `postflight` strips the Gatekeeper quarantine bit. goreleaser is
-  unpinned again — the v2.16.0 stopgap pin is no longer needed.
+  `homebrew_casks`. Fresh `brew install ar4mirez/tap/samuel` is unchanged
+  for users — the tap's `tap_migrations.json` makes the formula name
+  resolve to the cask. **Users who previously installed the formula need
+  a one-time manual transition** (`brew upgrade` doesn't auto-migrate an
+  already-installed formula on a third-party tap):
+
+  ```bash
+  brew uninstall --formula samuel
+  brew install ar4mirez/tap/samuel
+  ```
+
+  Shell completions (bash/zsh/fish) are now generated into the release
+  archive and installed by the cask (casks can't run the formula-only
+  `generate_completions_from_executable`), and a macOS `postflight`
+  strips the Gatekeeper quarantine bit. goreleaser is unpinned again —
+  the v2.16.0 stopgap pin is no longer needed.
 
 ## [v2.4.0-rc.1] — One-shot `samuel run "<task>"` + skills usable by Claude Code
 
